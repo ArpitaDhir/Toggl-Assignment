@@ -22,9 +22,9 @@ export const YESTERDAY = 1
 export type Project = { id: string; name: string; client: string; color: string; rate: number }
 
 export const PROJECT: Project = {
-  id: "web",
-  name: "Website redesign",
-  client: "Acme Studio",
+  id: "kka",
+  name: "Kold Karobar A",
+  client: "KK",
   color: "oklch(0.62 0.15 160)",
   rate: 20,
 }
@@ -41,14 +41,14 @@ export type TimeLog = {
 export type TimeBlock = { id: string; description: string; start: number; end: number }
 
 export const PLANNED: TimeBlock[] = [
-  { id: "p1", description: "Homepage wireframes", start: at(1, 13), end: at(1, 15) },
-  { id: "p2", description: "Homepage wireframes", start: at(1, 15), end: at(1, 17) },
+  { id: "p1", description: "Task A", start: at(1, 13), end: at(1, 15) },
+  { id: "p2", description: "Task B", start: at(1, 15), end: at(1, 17) },
 ]
 
 export const LOGS: TimeLog[] = [
-  { id: "l1", description: "Homepage wireframes", start: at(1, 13), end: at(1, 14, 10), billable: true, device: "laptop" },
-  { id: "l2", description: "Homepage wireframes", start: at(1, 13, 50), end: at(1, 14, 30), billable: true, device: "phone" },
-  { id: "l3", description: "Client call", start: at(1, 16, 30), end: null, billable: true, device: "phone" },
+  { id: "l1", description: "Task A", start: at(1, 13), end: at(1, 14, 10), billable: true, device: "laptop" },
+  { id: "l2", description: "Task B", start: at(1, 13, 50), end: at(1, 14, 30), billable: true, device: "phone" },
+  { id: "l3", description: "Forgotten Timer", start: at(1, 16, 30), end: null, billable: true, device: "phone" },
 ]
 
 export const endOf = (l: TimeLog) => l.end ?? NOW

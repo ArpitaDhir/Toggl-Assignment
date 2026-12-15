@@ -36,7 +36,7 @@ export function Sidebar() {
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r bg-muted/40 px-3 py-4 text-sm">
       <button className="mb-4 flex items-center justify-between rounded-md px-2 py-1.5 font-medium hover:bg-muted">
-        Sam's workspace
+        Arpitadesigns10's workspace
         <ChevronDown className="size-4 text-muted-foreground" />
       </button>
 
@@ -64,11 +64,11 @@ export function Sidebar() {
         </Badge>
         <div className="flex items-center gap-2 px-1">
           <Avatar className="size-7">
-            <AvatarFallback className="text-xs">SR</AvatarFallback>
+            <AvatarFallback className="text-xs">AR</AvatarFallback>
           </Avatar>
           <div className="leading-tight">
-            <p className="font-medium">Sam Rivera</p>
-            <p className="text-xs text-muted-foreground">Freelance designer</p>
+            <p className="font-medium">Arpitadesigns10</p>
+            <p className="text-xs text-muted-foreground">Freelancer</p>
           </div>
         </div>
       </div>

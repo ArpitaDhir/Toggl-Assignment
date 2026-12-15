@@ -15,4 +15,4 @@ Vite, React, TypeScript, Tailwind, shadcn/ui on Radix (Nova preset).
 - Time logs 13:00 to 14:10 (laptop) and 13:50 to 14:30 (phone), overlapping
 - Nothing logged 14:30 to 16:30
 - Timer started on the phone at 16:30, still running
-- Client Acme Studio, project Website redesign, $20 an hour, billable
+- Client KK, project Kold Karobar A, $20 an hour, billable. Logs named Task A, Task B and Forgotten Timer, matching the real Toggl account used for testing
