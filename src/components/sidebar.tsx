@@ -1,99 +1,151 @@
 import {
   BarChart3,
-  CalendarClock,
+  CalendarRange,
+  CheckCircle2,
   ChevronDown,
   Clock,
+  Download,
   FileText,
   Folder,
+  GanttChart,
   ListChecks,
+  PanelLeft,
+  Receipt,
+  RotateCcw,
+  Settings,
+  Smartphone,
   Sparkles,
+  Square,
+  Star,
+  Umbrella,
+  UserRound,
   Users,
 } from "lucide-react"
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
+import { fmtTimer } from "@/data"
+import { navigate, usePath } from "@/router"
+import { actions, useNow, useStore } from "@/store"
 import { cn } from "@/lib/utils"
 
-const groups = [
-  { label: "Analyze", items: [{ icon: BarChart3, label: "Reports" }] },
+type Item = { icon: React.ComponentType<{ className?: string }>; label: string; to?: string; star?: boolean }
+
+const groups: { label: string; items: Item[] }[] = [
+  { label: "Analyze", items: [{ icon: BarChart3, label: "Reports", to: "/reports" }] },
   {
     label: "Plan",
     items: [
-      { icon: Folder, label: "Projects" },
+      { icon: Folder, label: "Projects", to: "/projects" },
       { icon: ListChecks, label: "Tasks" },
+      { icon: GanttChart, label: "Timeline", star: true },
+    ],
+  },
+  {
+    label: "Manage",
+    items: [
+      { icon: UserRound, label: "Members" },
+      { icon: CheckCircle2, label: "Approvals", star: true },
+      { icon: Umbrella, label: "Time off", star: true },
+      { icon: CalendarRange, label: "Capacity", star: true },
     ],
   },
   {
     label: "Bill",
     items: [
-      { icon: Users, label: "Clients" },
+      { icon: Users, label: "Clients", to: "/clients" },
       { icon: FileText, label: "Invoices" },
+      { icon: Receipt, label: "Expenses" },
     ],
   },
 ]
 
 export function Sidebar() {
+  const path = usePath()
+  const { logs } = useStore()
+  const now = useNow()
+  const running = logs.find((l) => l.end === null)
+  const onTimer = path === "/" || path === "/timer"
+
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r bg-muted/40 px-3 py-4 text-sm">
-      <button className="mb-4 flex items-center justify-between rounded-md px-2 py-1.5 font-medium hover:bg-muted">
-        Arpitadesigns10's workspace
-        <ChevronDown className="size-4 text-muted-foreground" />
+    <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar px-3 py-3 text-sm text-[var(--tg-text-2)]">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <button className="flex items-center gap-1 truncate font-semibold text-foreground">
+          Arpitadesigns10's … <ChevronDown className="size-4" />
+        </button>
+        <PanelLeft className="size-4" />
+      </div>
+
+      <button className="mb-3 flex items-center gap-2 rounded-lg bg-black/[0.05] px-2.5 py-2 text-foreground">
+        <Sparkles className="size-4 text-[var(--tg-accent)]" />
+        Ask Toggl AI…
+        <kbd className="ml-auto rounded bg-black/5 px-1.5 text-[11px] text-muted-foreground">⌘K</kbd>
       </button>
 
-      <button className="mb-4 flex items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-muted-foreground">
-        <Sparkles className="size-4" />
-        Ask AI…
-        <kbd className="ml-auto rounded bg-muted px-1.5 text-[11px]">⌘K</kbd>
-      </button>
+      <div
+        onClick={() => navigate("/timer")}
+        className={cn(
+          "mb-2 flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2",
+          onTimer && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]"
+        )}
+      >
+        <Clock className="size-4" />
+        <span className="font-medium tabular-nums">{running ? fmtTimer(now - running.start) : "Timer"}</span>
+        {running && (
+          <span className="ml-auto grid size-6 place-items-center rounded-full bg-[var(--tg-stop)] text-white">
+            <Square className="size-2.5 fill-current" />
+          </span>
+        )}
+      </div>
 
-      <NavItem icon={Clock} label="Timer" active />
-      <NavItem icon={CalendarClock} label="Calendar" />
-
-      {groups.map((g) => (
-        <div key={g.label} className="mt-5">
-          <p className="mb-1 px-2 text-xs font-medium text-muted-foreground">{g.label}</p>
-          {g.items.map((i) => (
-            <NavItem key={i.label} icon={i.icon} label={i.label} />
-          ))}
-        </div>
-      ))}
-
-      <div className="mt-auto space-y-3">
-        <Badge variant="secondary" className="w-full justify-between">
-          Trial <span>31 days</span>
-        </Badge>
-        <div className="flex items-center gap-2 px-1">
-          <Avatar className="size-7">
-            <AvatarFallback className="text-xs">AR</AvatarFallback>
-          </Avatar>
-          <div className="leading-tight">
-            <p className="font-medium">Arpitadesigns10</p>
-            <p className="text-xs text-muted-foreground">Freelancer</p>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {groups.map((g) => (
+          <div key={g.label} className="mt-3">
+            <p className="mb-1 flex items-center gap-1 px-2.5 text-xs font-medium">
+              {g.label} <ChevronDown className="size-3" />
+            </p>
+            {g.items.map((i) => (
+              <button
+                key={i.label}
+                onClick={() => i.to && navigate(i.to)}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left",
+                  i.to ? "hover:bg-black/[0.04]" : "cursor-default opacity-70",
+                  path === i.to && "bg-[var(--tg-accent-soft)] font-medium text-[var(--tg-accent)]"
+                )}
+              >
+                <i.icon className="size-4" />
+                {i.label}
+                {i.star && <Star className="ml-auto size-3 fill-current opacity-50" />}
+              </button>
+            ))}
           </div>
+        ))}
+      </div>
+
+      <div className="space-y-0.5 pt-2">
+        <button className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 font-medium text-[var(--tg-accent)]">
+          <Download className="size-4 rotate-180" /> Upgrade
+          <span className="ml-auto rounded bg-[var(--tg-accent-soft)] px-1.5 text-[11px]">31 DAYS</span>
+        </button>
+        <button
+          onClick={() => window.open("/phone", "_blank")}
+          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-black/[0.04]"
+        >
+          <Smartphone className="size-4" /> Open phone view
+        </button>
+        <button
+          onClick={() => actions.reset()}
+          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-black/[0.04]"
+        >
+          <RotateCcw className="size-4" /> Reset scenario
+        </button>
+        <button className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 opacity-70">
+          <Settings className="size-4" /> Admin settings
+        </button>
+        <div className="mt-2 flex items-center gap-2 border-t px-1.5 pt-3 text-foreground">
+          <span className="grid size-6 place-items-center rounded-full bg-black/10 text-[10px] font-semibold">AR</span>
+          Arpitadesigns10
         </div>
       </div>
     </aside>
-  )
-}
-
-function NavItem({
-  icon: Icon,
-  label,
-  active,
-}: {
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  active?: boolean
-}) {
-  return (
-    <button
-      className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left",
-        active ? "bg-violet-100 font-medium text-violet-900" : "text-foreground/80 hover:bg-muted"
-      )}
-    >
-      <Icon className="size-4" />
-      {label}
-    </button>
   )
 }

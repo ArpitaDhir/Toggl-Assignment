@@ -1,23 +1,68 @@
-import { PhonePreview } from "@/components/phone-preview"
+import * as React from "react"
+import { Toaster } from "sonner"
+
 import { Sidebar } from "@/components/sidebar"
 import { TimerBar } from "@/components/timer-bar"
-import { WeekCalendar } from "@/components/week-calendar"
-import { LOGS, PLANNED } from "@/data"
+import { Toolbar, WeekCalendar, type ViewMode } from "@/components/week-calendar"
+import { PhoneApp, PhoneFrame } from "@/phone/phone-app"
+import { usePath } from "@/router"
+import { ListView } from "@/views/list-view"
+import { Clients, Projects } from "@/views/projects-clients"
+import { Reports } from "@/views/reports"
 
-export function App() {
-  const logs = LOGS
-  const running = logs.find((l) => l.end === null)
-
+function TimerPage() {
+  const [mode, setMode] = React.useState<ViewMode>("calendar")
+  const [range, setRange] = React.useState<"Day" | "3 Days" | "Week">("3 Days")
   return (
-    <div className="flex h-svh bg-background text-foreground">
+    <>
+      <TimerBar />
+      <Toolbar mode={mode} setMode={setMode} range={range} setRange={setRange} />
+      {mode === "calendar" ? <WeekCalendar range={range} /> : <ListView />}
+    </>
+  )
+}
+
+function Web() {
+  const path = usePath()
+  return (
+    <div className="flex h-svh min-w-0 flex-1 bg-background text-foreground">
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
-        <TimerBar running={running} />
-        {/* The review and fix experience goes here, once the design calls are made */}
-        <WeekCalendar logs={logs} planned={PLANNED} />
+        {path === "/reports" ? <Reports /> : path === "/projects" ? <Projects /> : path === "/clients" ? <Clients /> : <TimerPage />}
       </main>
-      <PhonePreview logs={logs} />
     </div>
+  )
+}
+
+export function App() {
+  const path = usePath()
+
+  if (path === "/phone") {
+    return (
+      <>
+        <PhoneFrame>
+          <PhoneApp />
+        </PhoneFrame>
+        <Toaster theme="light" position="top-center" />
+      </>
+    )
+  }
+
+  if (path === "/both") {
+    return (
+      <div className="flex h-svh">
+        <Web />
+        <iframe src="/phone" title="Phone" className="h-svh w-[460px] shrink-0 border-l bg-neutral-100" />
+        <Toaster theme="light" position="bottom-center" />
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Web />
+      <Toaster theme="light" position="bottom-center" />
+    </>
   )
 }
 

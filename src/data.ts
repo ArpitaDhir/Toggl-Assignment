@@ -1,83 +1,98 @@
-// Seed data: exactly the afternoon in the brief.
+// Seed data: exactly the afternoon in the brief, with the names from the test account.
 // Times are minutes from Monday 00:00 of the week (Mon 14 Dec 2026).
-// "Now" is Wednesday 09:00, the morning the freelancer opens the laptop.
+// "Now" starts at Wednesday 09:00, the morning the freelancer opens the laptop,
+// and then ticks in real time.
 
 export const DAY = 24 * 60
 export const at = (day: number, h: number, m = 0) => day * DAY + h * 60 + m
 
-export const NOW = at(2, 9, 0)
+export const START_NOW = at(2, 9, 0)
 
 export const DAYS = [
-  { label: "Mon", date: 14 },
-  { label: "Tue", date: 15 },
-  { label: "Wed", date: 16 },
-  { label: "Thu", date: 17 },
-  { label: "Fri", date: 18 },
-  { label: "Sat", date: 19 },
-  { label: "Sun", date: 20 },
+  { short: "Mon", long: "Monday", date: 14 },
+  { short: "Tue", long: "Tuesday", date: 15 },
+  { short: "Wed", long: "Wednesday", date: 16 },
+  { short: "Thu", long: "Thursday", date: 17 },
+  { short: "Fri", long: "Friday", date: 18 },
+  { short: "Sat", long: "Saturday", date: 19 },
+  { short: "Sun", long: "Sunday", date: 20 },
 ]
 export const TODAY = 2
 export const YESTERDAY = 1
 
-export type Project = { id: string; name: string; client: string; color: string; rate: number }
+export type Client = { id: string; name: string }
+export type Project = { id: string; name: string; clientId: string | null; color: string; rate: number | null; fixedFee?: number }
 
-export const PROJECT: Project = {
-  id: "kka",
-  name: "Kold Karobar A",
-  client: "KK",
-  color: "oklch(0.62 0.15 160)",
-  rate: 20,
-}
+export const CLIENTS: Client[] = [
+  { id: "kk", name: "KK" },
+  { id: "c2", name: "Client 2" },
+]
+
+export const PROJECTS: Project[] = [
+  { id: "kka", name: "Kold Karobar A", clientId: "kk", color: "#4f681d", rate: 20, fixedFee: 500 },
+  { id: "internal", name: "Internal", clientId: "c2", color: "#c0392b", rate: null },
+]
 
 export type TimeLog = {
   id: string
   description: string
+  projectId: string | null
   start: number
   end: number | null // null = running
   billable: boolean
   device: "laptop" | "phone"
 }
 
-export type TimeBlock = { id: string; description: string; start: number; end: number }
+export type TimeBlock = { id: string; description: string; projectId: string | null; start: number; end: number }
 
-export const PLANNED: TimeBlock[] = [
-  { id: "p1", description: "Task A", start: at(1, 13), end: at(1, 15) },
-  { id: "p2", description: "Task B", start: at(1, 15), end: at(1, 17) },
+export const SEED_PLANNED: TimeBlock[] = [
+  { id: "p1", description: "Task A", projectId: "kka", start: at(1, 13), end: at(1, 15) },
+  { id: "p2", description: "Task B", projectId: "kka", start: at(1, 15), end: at(1, 17) },
 ]
 
-export const LOGS: TimeLog[] = [
-  { id: "l1", description: "Task A", start: at(1, 13), end: at(1, 14, 10), billable: true, device: "laptop" },
-  { id: "l2", description: "Task B", start: at(1, 13, 50), end: at(1, 14, 30), billable: true, device: "phone" },
-  { id: "l3", description: "Forgotten Timer", start: at(1, 16, 30), end: null, billable: true, device: "phone" },
+export const SEED_LOGS: TimeLog[] = [
+  { id: "l1", description: "Task A", projectId: "kka", start: at(1, 13), end: at(1, 14, 10), billable: true, device: "laptop" },
+  { id: "l2", description: "Task B", projectId: "kka", start: at(1, 13, 50), end: at(1, 14, 30), billable: true, device: "phone" },
+  { id: "l3", description: "Forgotten Timer", projectId: "kka", start: at(1, 16, 30), end: null, billable: true, device: "phone" },
 ]
 
-export const endOf = (l: TimeLog) => l.end ?? NOW
+export const projectOf = (id: string | null) => PROJECTS.find((p) => p.id === id) ?? null
+export const clientOf = (p: Project | null) => (p ? CLIENTS.find((c) => c.id === p.clientId) ?? null : null)
+
+export const endOf = (l: TimeLog, now: number) => l.end ?? now
 
 export function fmtDuration(min: number) {
-  const h = Math.floor(min / 60)
-  const m = Math.round(min % 60)
+  const total = Math.round(min)
+  const h = Math.floor(total / 60)
+  const m = total % 60
   if (h && m) return `${h}h ${m}m`
   if (h) return `${h}h`
   return `${m}m`
 }
 
-export function fmtClock(minOfDay: number) {
-  const h = Math.floor(minOfDay / 60) % 24
-  const m = minOfDay % 60
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+// 12-hour clock, as Toggl shows it: 1:00 PM
+export function fmtClock(min: number) {
+  const m = Math.round(((min % DAY) + DAY) % DAY)
+  const h24 = Math.floor(m / 60)
+  const mm = m % 60
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12
+  return `${h12}:${String(mm).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`
 }
 
 export function fmtTimer(min: number) {
-  const h = Math.floor(min / 60)
-  const m = min % 60
-  return `${h}:${String(m).padStart(2, "0")}:00`
+  const secs = Math.max(0, Math.floor(min * 60))
+  const h = Math.floor(secs / 3600)
+  const m = Math.floor((secs % 3600) / 60)
+  const s = secs % 60
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
 }
 
-// Minutes of a set of logs that fall inside one day, overlaps counted twice (as billed today).
-export function loggedOnDay(logs: TimeLog[], day: number) {
-  const s = day * DAY
-  const e = s + DAY
-  return logs.reduce((sum, l) => sum + Math.max(0, Math.min(endOf(l), e) - Math.max(l.start, s)), 0)
+export const dayOf = (min: number) => Math.floor(min / DAY)
+
+// Logged minutes for a day, the way Toggl totals them: each log counts in full on the
+// day it started, even if it ran past midnight. Overlaps are counted twice, as billed today.
+export function loggedOnDay(logs: TimeLog[], day: number, now: number) {
+  return logs.filter((l) => dayOf(l.start) === day).reduce((sum, l) => sum + (endOf(l, now) - l.start), 0)
 }
 
 export function plannedOnDay(blocks: TimeBlock[], day: number) {
@@ -86,6 +101,14 @@ export function plannedOnDay(blocks: TimeBlock[], day: number) {
   return blocks.reduce((sum, b) => sum + Math.max(0, Math.min(b.end, e) - Math.max(b.start, s)), 0)
 }
 
-export function overlaps(a: TimeLog, b: TimeLog) {
-  return a.id !== b.id && a.start < endOf(b) && b.start < endOf(a)
+export function overlaps(a: TimeLog, b: TimeLog, now: number) {
+  return a.id !== b.id && a.start < endOf(b, now) && b.start < endOf(a, now)
 }
+
+export function amountOf(l: TimeLog, now: number) {
+  const p = projectOf(l.projectId)
+  if (!l.billable || !p?.rate) return 0
+  return ((endOf(l, now) - l.start) / 60) * p.rate
+}
+
+export const fmtMoney = (n: number) => `${n.toFixed(2)} USD`
