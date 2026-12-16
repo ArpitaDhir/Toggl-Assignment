@@ -433,13 +433,13 @@ function TidyUp() {
           }}
           className="min-h-8 rounded-lg border px-3 text-xs font-medium"
         >
-          Show
+          Show on calendar
         </button>
         <button onClick={() => act(false)} className="min-h-8 rounded-lg border px-3 text-xs font-medium">
-          Delete
+          Delete {items.length}
         </button>
         <button onClick={() => act(true)} className="min-h-8 rounded-lg px-3 text-xs font-medium text-[var(--tg-text-2)] hover:bg-muted">
-          Keep
+          {items.length === 1 ? "Keep it" : "Keep them"}
         </button>
       </div>
     </section>

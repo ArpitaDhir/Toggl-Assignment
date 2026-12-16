@@ -237,7 +237,7 @@ export function PhoneApp() {
                     toast(`Yesterday confirmed. ${fmtDuration(r.logged)}, ${fmtUSD(r.earned)}, ready to bill.`, { action: { label: "Undo", onClick: () => actions.unlockDay(g.day) } })
                     openScenariosSoon()
                   }}
-                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-success-bg)] py-3 text-sm font-semibold text-[var(--tg-success-fg)]"
+                  className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-accent)] text-sm font-semibold text-white"
                 >
                   <Check className="size-4" aria-hidden /> {DAYS[g.day].long} looks right
                 </button>
@@ -585,7 +585,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
                 }}
                 className="min-h-11 rounded-full px-4 text-sm font-medium text-[var(--tg-text-2)]"
               >
-                Keep
+                {items.length === 1 ? "Keep it" : "Keep them"}
               </button>
             </div>
           </div>
