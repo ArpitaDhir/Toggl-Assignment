@@ -40,13 +40,13 @@ export type ViewMode = "calendar" | "list"
 export function Toolbar({ mode, setMode, range, setRange }: { mode: ViewMode; setMode: (m: ViewMode) => void; range?: Range; setRange?: (r: Range) => void }) {
   const [open, setOpen] = React.useState(false)
   return (
-    <div className="flex items-center gap-2 px-6 pb-3 whitespace-nowrap">
+    <div className="flex items-center gap-2 px-6 pb-3 whitespace-nowrap @max-2xl:px-4">
       <div className="flex items-center rounded-lg border">
         <button className="grid size-9 place-items-center" aria-label="Previous">
           <ChevronLeft className="size-4" />
         </button>
         <span className="flex items-center gap-2 px-3 text-sm">
-          <CalendarDays className="size-4" /> This week <span className="hidden text-muted-foreground xl:inline">• W{WEEK_NO}</span>
+          <CalendarDays className="size-4" /> <span className="@max-xl:sr-only">This week</span> <span className="hidden text-muted-foreground @3xl:inline">• W{WEEK_NO}</span>
         </span>
         <button className="grid size-9 place-items-center" aria-label="Next">
           <ChevronRight className="size-4" />
@@ -77,27 +77,27 @@ export function Toolbar({ mode, setMode, range, setRange }: { mode: ViewMode; se
           </div>
         )}
         <div className="flex h-9 items-center overflow-hidden rounded-lg border text-sm">
-          <button className="grid h-full w-10 place-items-center text-muted-foreground" aria-label="Calendar">
+          <button className="grid h-full w-10 place-items-center text-muted-foreground @max-2xl:hidden" aria-label="Calendar">
             <CalendarRange className="size-4" />
           </button>
           <button
             onClick={() => setMode("calendar")}
-            className={cn("flex h-full items-center gap-1.5 px-3", mode === "calendar" ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground")}
+            className={cn("flex h-full items-center gap-1.5 px-3", mode === "calendar" ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]" : "text-muted-foreground")}
           >
-            <CalendarDays className="size-4" /> Split
+            <CalendarDays className="size-4" /> <span className="@max-xl:sr-only">Split</span>
           </button>
           <button
             aria-label="List"
             onClick={() => setMode("list")}
-            className={cn("flex h-full items-center gap-1.5 px-3", mode === "list" ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground")}
+            className={cn("flex h-full items-center gap-1.5 px-3", mode === "list" ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]" : "text-muted-foreground")}
           >
             <List className="size-4" /> {mode === "list" && "List"}
           </button>
-          <span className="grid h-full w-10 place-items-center text-muted-foreground">
+          <span className="grid h-full w-10 place-items-center text-muted-foreground @max-2xl:hidden">
             <LayoutGrid className="size-4" />
           </span>
         </div>
-        <Settings className="size-5 text-muted-foreground" />
+        <Settings className="size-5 text-muted-foreground @max-2xl:hidden" aria-hidden />
         <PaneToggle />
       </div>
     </div>
@@ -111,11 +111,11 @@ function PaneToggle() {
     <button
       onClick={() => setUI({ paneOpen: !ui.paneOpen })}
       aria-label={`${ui.paneOpen ? "Close" : "Open"} side pane${count ? `, ${count} to review` : ""}`}
-      className={cn("relative grid size-9 place-items-center rounded-lg", ui.paneOpen ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground hover:bg-muted")}
+      className={cn("relative grid size-9 place-items-center rounded-lg", ui.paneOpen ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]" : "text-muted-foreground hover:bg-muted")}
     >
       <PanelRight className="size-5" />
       {count > 0 && (
-        <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-[#c65b4c] px-1 text-[10px] font-semibold text-white">{count}</span>
+        <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-[var(--tg-stop-ink)] px-1 text-[11px] font-semibold text-white">{count}</span>
       )}
     </button>
   )
@@ -200,7 +200,7 @@ export function WeekCalendar({ range }: { range: Range }) {
               <span
                 className={cn(
                   "grid size-10 place-items-center rounded-full text-2xl",
-                  i === TODAY && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]"
+                  i === TODAY && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]"
                 )}
               >
                 {d.date}
@@ -214,17 +214,17 @@ export function WeekCalendar({ range }: { range: Range }) {
                 </p>
               </div>
               {lg > DAY && (
-                <span className="flex items-center gap-1 rounded-md bg-[#fde8c6] px-1.5 py-0.5 text-[11px] font-medium text-[#694500]">
+                <span className="flex items-center gap-1 rounded-md bg-[var(--tg-warn-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--tg-warn-fg)]">
                   <AlertTriangle className="size-3" /> Over 24h
                 </span>
               )}
               {flagged && (
-                <button onClick={() => setUI({ paneOpen: true })} className="ml-auto flex items-center gap-1 rounded-md bg-[#fde8c6] px-1.5 py-0.5 text-[11px] font-medium text-[#694500]">
+                <button onClick={() => setUI({ paneOpen: true })} className="ml-auto flex items-center gap-1 rounded-md bg-[var(--tg-warn-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--tg-warn-fg)]">
                   <AlertTriangle className="size-3" /> {rv?.problems.length} to review
                 </button>
               )}
               {locked && (
-                <span className="ml-auto flex items-center gap-1 rounded-md bg-[#d8f0d8] px-1.5 py-0.5 text-[11px] font-medium text-[#1e702a]">
+                <span className="ml-auto flex items-center gap-1 rounded-md bg-[var(--tg-success-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--tg-success-fg)]">
                   <Lock className="size-3" /> Locked
                 </span>
               )}
@@ -344,10 +344,10 @@ function DayColumn({
               >
                 <p className="flex items-center gap-1 font-semibold">
                   {hasOverlap && <Copy className="size-3 shrink-0" aria-label="Overlaps another log" />}
-                  <span className={cn("truncate", !l.description && "font-medium italic opacity-90")}>{descOf(l)}</span>
+                  <span className={cn("truncate", !l.description && "font-medium italic")}>{descOf(l)}</span>
                 </p>
-                <p className="truncate opacity-85">{project?.name}</p>
-                <p className="mt-0.5 flex items-center gap-1 opacity-85">
+                <p className="truncate">{project?.name}</p>
+                <p className="mt-0.5 flex items-center gap-1">
                   <span className="truncate">{isRunning ? "Running" : fmtDuration(e - s)}</span>
                   {l.device === "phone" && <Smartphone className="size-3 shrink-0" />}
                   {l.billable && <DollarSign className="ml-auto size-3 shrink-0" />}
@@ -408,10 +408,10 @@ function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number;
     return (
       <div
         aria-label="20 min counted twice"
-        className={cn("pointer-events-none absolute left-0 z-[5] w-1/2 rounded-sm border-y-2 border-[#e89081]", focused && "ring-2 ring-[var(--tg-accent)]")}
+        className={cn("pointer-events-none absolute left-0 z-[8] w-1/2 rounded-sm border-y-2 border-[var(--tg-error-stroke)]", focused && "ring-2 ring-[var(--tg-accent)]")}
         style={{ top, height, background: "repeating-linear-gradient(135deg, rgba(232,144,129,.55), rgba(232,144,129,.55) 4px, transparent 4px, transparent 8px)" }}
       >
-        <span className="absolute -top-5 left-1 rounded bg-[#f8d5cf] px-1 text-[10px] font-semibold whitespace-nowrap text-[#8a0701]">Counted twice</span>
+        <span className="absolute top-1/2 left-1 -translate-y-1/2 rounded bg-[var(--tg-error-bg)] px-1 text-[11px] leading-4 font-semibold whitespace-nowrap text-[var(--tg-error-fg)] shadow-sm">Counted twice</span>
       </div>
     )
   }
@@ -420,8 +420,8 @@ function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number;
   return (
     <div
       className={cn(
-        "absolute left-0.5 z-[6] flex w-[calc(50%-4px)] items-start justify-between gap-1 rounded-md border-2 border-dashed border-[var(--tg-accent)] bg-white/85 px-1.5 py-1 text-[11px] leading-tight text-[#632e5c]",
-        focused && "ring-4 ring-[#f6e5f3]"
+        "absolute left-0.5 z-[6] flex w-[calc(50%-4px)] items-start justify-between gap-1 rounded-md border-2 border-dashed border-[var(--tg-accent)] bg-white/85 px-1.5 py-1 text-[11px] leading-tight text-[var(--tg-accent-120)]",
+        focused && "ring-4 ring-[var(--tg-accent-soft)]"
       )}
       style={{ top, height }}
     >
@@ -437,7 +437,7 @@ function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number;
               const before = actions.fix(p, fix)
               toast(`${titleOf(p)} fixed`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
             }}
-            className="grid size-5 place-items-center rounded border border-[#9dcc9f] bg-[#d8f0d8] text-[#1e702a]"
+            className="grid size-5 place-items-center rounded border border-[var(--tg-success-stroke)] bg-[var(--tg-success-bg)] text-[var(--tg-success-fg)]"
           >
             <Check className="size-3" />
           </button>
@@ -458,5 +458,5 @@ function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number;
 }
 
 function ColLabel({ text }: { text: string }) {
-  return <p className="sticky top-0 z-10 bg-background/90 py-1 text-center text-[10px] font-medium tracking-wide text-muted-foreground">{text}</p>
+  return <p className="sticky top-0 z-10 bg-background/90 py-1 text-center text-[11px] font-medium tracking-wide text-muted-foreground">{text}</p>
 }

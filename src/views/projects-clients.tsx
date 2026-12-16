@@ -56,7 +56,7 @@ export function Projects() {
                   <td className="px-3 py-3">{c.name}</td>
                   <td className="px-3 py-3">
                     {p.rate && (
-                      <span className="grid size-7 place-items-center rounded-md bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]">
+                      <span className="grid size-7 place-items-center rounded-md bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]">
                         <DollarSign className="size-4" />
                       </span>
                     )}

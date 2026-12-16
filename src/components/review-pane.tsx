@@ -4,9 +4,9 @@ import { toast } from "sonner"
 
 import { DAYS, TODAY, YESTERDAY, at, dayOf, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
 import { applyAll, defaultFix, effectOf, findProblems, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
-import { actions, useNow, useStore } from "@/store"
+import { actions, lockOf, useNow, useStore } from "@/store"
 import { SyncConflictCard } from "@/components/sync-conflict"
-import { focusOn, openScenariosSoon, setUI, useUI } from "@/ui"
+import { focusOn, openScenariosSoon, paneWidth, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
 export const dayName = (d: number) => DAYS[d].long
@@ -16,7 +16,8 @@ export function useReview(day: number = YESTERDAY) {
   const s = useStore()
   const now = Math.floor(useNow()) // whole minutes, so money reads $330, not $330.01
   const problems = findProblems(s.logs, s.planned, day, now, s.dismissed)
-  const locked = s.locked.some((x) => x.day === day)
+  const lk = lockOf(s, day)
+  const locked = lk.locked
   const after = applyAll(s.logs, s.planned, day, now, s.dismissed)
   return {
     s,
@@ -24,6 +25,7 @@ export function useReview(day: number = YESTERDAY) {
     day,
     problems: locked ? [] : problems,
     locked,
+    changedAfterLock: lk.changed,
     logged: loggedOnDay(s.logs, day, now),
     planned: plannedOnDay(s.planned, day),
     earned: earnedOnDay(s.logs, day, now),
@@ -49,7 +51,7 @@ export function DayBanner() {
   const ui = useUI()
   if (r.locked) {
     return (
-      <div className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#d8f0d8] px-4 py-2.5 text-sm text-[#1e702a]">
+      <div className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[var(--tg-success-bg)] px-4 py-2.5 text-sm text-[var(--tg-success-fg)]">
         <Lock className="size-4 shrink-0" />
         <span className="font-semibold">{dayName(r.day)} looks right.</span>
         <span className="tabular-nums">
@@ -60,7 +62,7 @@ export function DayBanner() {
   }
   if (!r.problems.length) return null
   return (
-    <div role="status" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#fde8c6] px-4 py-2.5 text-sm text-[#694500]">
+    <div role="status" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[var(--tg-warn-bg)] px-4 py-2.5 text-sm text-[var(--tg-warn-fg)]">
       <AlertTriangle className="size-4 shrink-0" />
       <span className="font-semibold whitespace-nowrap">Yesterday needs a look.</span>
       <span className="min-w-0 truncate tabular-nums">
@@ -82,7 +84,7 @@ export function SidePane() {
   const s = useStore()
   if (!ui.paneOpen) return null
   return (
-    <aside aria-label="Side pane" className="flex w-[380px] shrink-0 flex-col border-l bg-background">
+    <aside aria-label="Side pane" style={{ width: paneWidth(ui.webWidth) }} className="flex shrink-0 flex-col border-l bg-background">
       <div className="min-h-0 flex-1 overflow-y-auto">
         {s.held.length > 0 && (
           <div className="px-5 pt-4">
@@ -124,6 +126,14 @@ function DayReview({ day }: { day: number }) {
 
       {open && (
         <div className="space-y-3 px-5 pb-4">
+          {r.changedAfterLock && (
+            <p role="status" className="flex items-start gap-2 rounded-lg border border-[var(--tg-warn-stroke)] bg-[var(--tg-warn-soft)] px-3 py-2.5 text-xs text-[var(--tg-warn-fg)]">
+              <Undo2 className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                <span className="font-semibold">{dayName(day)} changed after you locked it.</span> It's open again, so Toggl checked it again.
+              </span>
+            </p>
+          )}
           {r.locked ? (
             <Locked day={day} />
           ) : r.problems.length ? (
@@ -151,7 +161,7 @@ function AcceptAll({ day }: { day: number }) {
         const before = actions.acceptAll(day, r.now)
         undoToast(`Accepted ${r.problems.length} fixes`, before)
       }}
-      className="flex w-full items-center gap-3 rounded-full bg-[#1c1a1c] py-2 pr-4 pl-4 text-left text-sm text-white hover:bg-[#3c393b]"
+      className="flex w-full items-center gap-3 rounded-full bg-[var(--tg-proto-bar)] py-2 pr-4 pl-4 text-left text-sm text-white hover:bg-[var(--tg-proto-bar-2)]"
     >
       <span className="font-semibold">Accept all ({r.problems.length})</span>
       <span className="ml-auto text-xs text-white/70 tabular-nums">
@@ -228,14 +238,14 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
       className={cn("rounded-lg border bg-background transition-shadow", focused && "border-[var(--tg-accent)] shadow-[0_0_0_3px_#f6e5f3]")}
     >
       <button onClick={focus} className="flex w-full items-start gap-2.5 px-4 pt-3 text-left">
-        <Icon className="mt-0.5 size-4 shrink-0 text-[#8a0701]" />
+        <Icon className="mt-0.5 size-4 shrink-0 text-[var(--tg-error-fg)]" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{titleOf(p)}</span>
-          <span className="block text-xs text-[#8a0701] tabular-nums">{issueOf(p, r.s.logs, r.now)}</span>
+          <span className="block text-xs text-[var(--tg-error-fg)] tabular-nums">{issueOf(p, r.s.logs, r.now)}</span>
         </span>
       </button>
 
-      <div className="mx-4 mt-3 rounded-lg border border-dashed border-[#cfcdcf] bg-[#fafafa] p-3 text-sm">
+      <div className="mx-4 mt-3 rounded-lg border border-dashed border-[var(--tg-stroke-2)] bg-[var(--tg-bg-3)] p-3 text-sm">
         {p.kind === "runaway" && fix?.kind === "runaway" && (
           <div className="space-y-2">
             <p className="text-xs font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">Stop</p>
@@ -312,13 +322,13 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
             <X className="size-3.5" /> {p.kind === "gap" ? "Not work" : "Leave it"}
           </button>
           {fix && (
-            <button onClick={accept} className="flex h-8 items-center gap-1 rounded-lg border border-[#9dcc9f] bg-[#d8f0d8] px-2.5 text-xs font-semibold text-[#1e702a] hover:bg-[#c3e6c3]">
+            <button onClick={accept} className="flex h-8 items-center gap-1 rounded-lg border border-[var(--tg-success-stroke)] bg-[var(--tg-success-bg)] px-2.5 text-xs font-semibold text-[var(--tg-success-fg)] hover:bg-[var(--tg-success-hover)]">
               <Check className="size-3.5" /> Accept
             </button>
           )}
         </div>
       </div>
-      {why && <p className="mx-4 mb-3 rounded-lg bg-[var(--tg-accent-soft)] px-3 py-2 text-xs leading-relaxed text-[#632e5c]">{whyOf(p, r.s.logs, r.s.planned, r.now)}</p>}
+      {why && <p className="mx-4 mb-3 rounded-lg bg-[var(--tg-accent-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--tg-accent-120)]">{whyOf(p, r.s.logs, r.s.planned, r.now)}</p>}
     </article>
   )
 }
@@ -356,7 +366,7 @@ function AllClear({ day }: { day: number }) {
           toast(`${dayName(day)} locked`, { action: { label: "Undo", onClick: () => actions.unlockDay(day) } })
           if (day === YESTERDAY) openScenariosSoon()
         }}
-        className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--tg-accent)] text-sm font-semibold text-white hover:bg-[#632e5c]"
+        className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--tg-accent)] text-sm font-semibold text-white hover:bg-[var(--tg-accent-120)]"
       >
         <Lock className="size-4" /> {dayName(day)} looks right
       </button>
@@ -368,7 +378,7 @@ function Locked({ day }: { day: number }) {
   const r = useReview(day)
   return (
     <>
-      <div className="rounded-lg bg-[#d8f0d8] p-4 text-[#1e702a]">
+      <div className="rounded-lg bg-[var(--tg-success-bg)] p-4 text-[var(--tg-success-fg)]">
         <p className="flex items-center gap-2 text-sm font-semibold">
           <Lock className="size-4" /> {dayName(day)} is locked
         </p>
@@ -379,26 +389,6 @@ function Locked({ day }: { day: number }) {
         <p className="mt-2 flex items-center gap-1.5 text-xs">
           <Smartphone className="size-3.5" /> Your phone shows the same.
         </p>
-      </div>
-
-      <div className="rounded-lg border p-4">
-        <p className="text-[11px] font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">Next time</p>
-        <label className="mt-2 flex items-start gap-3">
-          <span className="min-w-0 flex-1 text-sm">
-            <span className="block font-semibold">Count down to the plan end</span>
-            <span className="block text-xs text-muted-foreground">
-              A timer started in a plan counts down to its end. At zero your phone asks "Still on KK?" with Stop, even with the app closed.
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={r.s.countdown}
-            onChange={(e) => actions.setCountdown(e.target.checked)}
-            className="mt-1 size-4 accent-[var(--tg-accent)]"
-            aria-label="Count down to the plan end"
-          />
-        </label>
       </div>
 
       <button onClick={() => actions.unlockDay(day)} className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground hover:text-foreground">
@@ -428,7 +418,7 @@ function GoalsAndTasks() {
             <span className="block truncate font-medium">Work 5 hours every day</span>
             <span className="block truncate text-xs text-muted-foreground">at least 5h · every day · tap to use</span>
           </span>
-          <span className="rounded bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground">Example</span>
+          <span className="rounded bg-muted px-1.5 text-[11px] font-semibold text-muted-foreground">Example</span>
         </div>
         <button className="mt-2 flex items-center gap-1.5 rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white">
           <Plus className="size-3.5" /> New goal

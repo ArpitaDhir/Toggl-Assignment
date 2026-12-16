@@ -82,6 +82,8 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 
 ## Layout, web
 
+- **Narrow laptops.** Below 1240px of web width the left sidebar folds to a 64px icon rail, and the side pane narrows from 380px to 340px below 1180px. The toolbar drops its labels inside the calendar column before anything overlaps. Below 760px, web points to the mobile prototype.
+
 - **Left sidebar** about 240px, `--background-secondary`. Groups Analyze, Plan, Manage and Bill with 11px uppercase labels. The selected item uses the accent tint and accent text.
 - **Timer bar** at the top: prompt on the left, then the dashed "Project or task" and "Tags" fields, `$` billable, the mode arrow, the running time and the round play or stop button.
 - **Toolbar** under it: week picker, range (Day, 3 Days, Week), view switch (Calendar, Split, List, Grid), settings, side pane toggle.
@@ -140,8 +142,12 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 
 ## Accessibility
 
+- **Colour tokens.** Every colour lives in `src/index.css` as a `--tg-*` token. Two are darker than Toggl's own, for text only. `--tg-accent-ink #94408A` for accent text on the pink tint (5.2:1, Toggl's pair is 4.2:1), and `--tg-stop-ink #AD4536` for white text on a stop button (5.7:1). Icon-only stop buttons keep Toggl's `#C65B4C`.
+- **Focus.** A 2px accent ring on every focused control. Dialogs move focus in, keep Tab inside, close on Escape, and hand focus back.
+- **Motion.** With reduced motion on, things fade but don't move.
+
 - Text meets WCAG AA contrast on its background. Secondary `#575456` on white passes. Tertiary `#B3B0B2` is only for placeholders.
 - State never relies on colour alone. Billable shows a label, an overlap shows words and an icon, a locked day shows a lock and "Locked".
 - Every icon button has a visible label or an `aria-label`.
-- Targets are at least 32px on web and 44px on phone.
+- Targets are at least 32px on web and 44px on phone. Phone controls that aren't in the prototype are still real buttons, and say so when tapped.
 - The review can be used with the keyboard. Focus uses the accent ring `#A84C9D`.

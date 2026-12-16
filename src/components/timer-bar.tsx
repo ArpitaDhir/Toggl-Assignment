@@ -70,7 +70,7 @@ export function TimerBar() {
           value={running ? running.description : draft.description}
           onChange={(e) => (running ? actions.updateLog(running.id, { description: e.target.value }) : setDraft((d) => ({ ...d, description: e.target.value })))}
           onKeyDown={(e) => e.key === "Enter" && !running && start()}
-          className="min-w-0 flex-1 truncate bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/70"
+          className="min-w-0 flex-1 truncate rounded-md bg-transparent px-1 text-xl font-semibold tracking-tight outline-none placeholder:text-[var(--tg-text-2)] focus-visible:ring-2 focus-visible:ring-[var(--tg-accent)]"
         />
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <div className="relative">
@@ -87,7 +87,7 @@ export function TimerBar() {
                 />
               </button>
             ) : (
-              <button onClick={() => setPicking((o) => !o)} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfcdcf] px-2.5 py-1.5 text-sm text-muted-foreground">
+              <button onClick={() => setPicking((o) => !o)} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[var(--tg-stroke-2)] px-2.5 py-1.5 text-sm text-muted-foreground">
                 <Folder className="size-4" /> Project or task
               </button>
             )}
@@ -114,7 +114,7 @@ export function TimerBar() {
             aria-label={billable ? "Billable" : "Not billable"}
             aria-pressed={billable}
             onClick={toggleBillable}
-            className={cn("grid size-9 place-items-center rounded-lg", billable ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground hover:bg-muted")}
+            className={cn("grid size-9 place-items-center rounded-lg", billable ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]" : "text-muted-foreground hover:bg-muted")}
           >
             <DollarSign className="size-5" />
           </button>
@@ -124,17 +124,17 @@ export function TimerBar() {
             <button
               aria-label={`Timer mode: ${mode === "down" || countdown ? "count down" : "count up"}`}
               onClick={() => setModeOpen((o) => !o)}
-              className={cn("grid size-9 place-items-center rounded-lg", mode === "down" || countdown ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground hover:bg-muted")}
+              className={cn("grid size-9 place-items-center rounded-lg", mode === "down" || countdown ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]" : "text-muted-foreground hover:bg-muted")}
             >
               {mode === "down" || countdown ? <ArrowDown className="size-5" /> : <ArrowUp className="size-5" />}
             </button>
             {modeOpen && (
               <div className="absolute right-0 z-50 mt-1 w-80 rounded-xl border bg-popover p-3 text-sm whitespace-normal shadow-lg">
                 <div className="grid grid-cols-3 overflow-hidden rounded-lg border">
-                  <button onClick={() => setMode("up")} className={cn("grid h-9 place-items-center", mode === "up" && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]")} aria-label="Count up">
+                  <button onClick={() => setMode("up")} className={cn("grid h-9 place-items-center", mode === "up" && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]")} aria-label="Count up">
                     <ArrowUp className="size-4" />
                   </button>
-                  <button onClick={() => setMode("down")} className={cn("grid h-9 place-items-center border-x", mode === "down" && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]")} aria-label="Count down">
+                  <button onClick={() => setMode("down")} className={cn("grid h-9 place-items-center border-x", mode === "down" && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]")} aria-label="Count down">
                     <ArrowDown className="size-4" />
                   </button>
                   <span className="grid h-9 place-items-center text-muted-foreground/50" title="Pomodoro is not in this prototype">
@@ -176,7 +176,7 @@ export function TimerBar() {
             <button
               onClick={() => setTimesOpen((o) => !o)}
               aria-label="Edit start and stop"
-              className={cn("ml-1 rounded-lg border px-4 py-1.5 font-mono text-xl tabular-nums hover:bg-muted", overdue && "border-[#e89081] text-[#a1281c]")}
+              className={cn("ml-1 rounded-lg border px-4 py-1.5 font-mono text-xl tabular-nums hover:bg-muted", overdue && "border-[var(--tg-error-stroke)] text-[var(--tg-error-text)]")}
             >
               {running ? (countdown ? signedTimer(remaining) : fmtTimer(elapsed)) : mode === "down" ? fmtTimer(limitMin) : "0:00:00"}
             </button>
@@ -195,7 +195,7 @@ export function TimerBar() {
               <Square className="size-4 fill-current" />
             </button>
           ) : (
-            <button aria-label="Start timer" onClick={() => start()} className="grid size-11 place-items-center rounded-full bg-[var(--tg-accent)] text-white hover:bg-[#632e5c]">
+            <button aria-label="Start timer" onClick={() => start()} className="grid size-11 place-items-center rounded-full bg-[var(--tg-accent)] text-white hover:bg-[var(--tg-accent-120)]">
               <Play className="size-4 fill-current" />
             </button>
           )}
@@ -205,7 +205,7 @@ export function TimerBar() {
 
       {/* Alerts Toggl doesn't have today */}
       {running && overdue && (
-        <div role="alert" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#f8d5cf] px-4 py-2.5 text-sm text-[#8a0701]">
+        <div role="alert" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[var(--tg-error-bg)] px-4 py-2.5 text-sm text-[var(--tg-error-fg)]">
           <AlertTriangle className="size-4 shrink-0" />
           <span className="font-semibold">Time's up.</span>
           <span>
@@ -217,18 +217,18 @@ export function TimerBar() {
                 actions.stopTimer(running.id, running.limit!, "web")
                 toast(`Stopped at ${fmtClock(running.limit!)}`)
               }}
-              className="rounded-lg bg-[var(--tg-stop)] px-3 py-1.5 text-xs font-semibold text-white"
+              className="rounded-lg bg-[var(--tg-stop-ink)] px-3 py-1.5 text-xs font-semibold text-white"
             >
               Stop at {fmtClock(running.limit!)}
             </button>
-            <button onClick={() => actions.updateLog(running.id, { limit: null })} className="rounded-lg border border-[#e89081] bg-white px-3 py-1.5 text-xs font-medium">
+            <button onClick={() => actions.updateLog(running.id, { limit: null })} className="rounded-lg border border-[var(--tg-error-stroke)] bg-white px-3 py-1.5 text-xs font-medium">
               Keep going
             </button>
           </span>
         </div>
       )}
       {running && !countdown && elapsed > 8 * 60 && (
-        <div role="alert" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#f8d5cf] px-4 py-2.5 text-sm text-[#8a0701]">
+        <div role="alert" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[var(--tg-error-bg)] px-4 py-2.5 text-sm text-[var(--tg-error-fg)]">
           <AlertTriangle className="size-4 shrink-0" />
           <span className="font-semibold">{elapsed > DAY ? "Running over 24 hours." : `Running ${fmtDuration(elapsed)}.`}</span>
           <span className="min-w-0 truncate">
@@ -281,7 +281,7 @@ function TimesPopover({ onClose, onStartAt }: { onClose: () => void; onStartAt: 
       {Row({ label: "Start", day: startDay, setDay: setStartDay, t: startT, setT: setStartT })}
       {running && Row({ label: "Stop", day: stopDay, setDay: setStopDay, t: stopT, setT: setStopT })}
       {running && <p className="text-xs text-muted-foreground">Leave Stop empty to keep it running. A stop on an earlier day works, like yesterday at 5:00 PM.</p>}
-      {error && <p className="text-xs text-[#8a0701]">{error}</p>}
+      {error && <p className="text-xs text-[var(--tg-error-fg)]">{error}</p>}
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className="rounded-lg border px-3 py-1.5 text-xs font-medium">
           Cancel

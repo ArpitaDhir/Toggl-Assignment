@@ -136,6 +136,7 @@ As a freelancer who bills by the hour, the morning after a messy day:
 - [ ] "Tuesday looks right" saves it
 - [ ] Reports and Invoices match
 - [ ] Undo reopens it
+- [ ] Any change to a locked day reopens it and flags what's new
 
 **I see the same on my phone**
 - [ ] The phone timer stops within 5 seconds (2 to 3 today)
@@ -173,6 +174,7 @@ As a freelancer who bills by the hour, the morning after a messy day:
 | Edited on two devices at once | Show both versions on both devices and ask. A locked day keeps web until they pick |
 | Accidental quick taps on the phone | Grouped and flagged. Give each a project, or combine them |
 | Combining logs that overlap | The overlap counts once, and the drawer says so |
+| They change a day after locking it | The day reopens by itself and Toggl checks it again. A lock never hides a new problem |
 | Notifications are off | The alert still shows on web. Email is the fallback |
 | The day is already invoiced | Don't change it quietly. Show the problem and the invoice |
 | More than one bad day | Newest first |

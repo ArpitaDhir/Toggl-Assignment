@@ -9,6 +9,7 @@ import { defaultFix, effectOf, signed, titleOf, type Problem } from "@/review"
 import { DAYS, PROJECTS, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
 import { actions, coveredMinutes, nowValue, useNow, useStore, type DeviceEvent } from "@/store"
 import { openScenariosSoon, setUI, useUI } from "@/ui"
+import { useDialogFocus } from "@/lib/use-dialog-focus"
 import { cn } from "@/lib/utils"
 
 // The phone app: a phone-sized screen of the same account. Opens full screen on a real phone.
@@ -22,15 +23,18 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
         aria-label={ui.phoneLocked ? "Wake the phone" : "Lock the phone"}
         title={ui.phoneLocked ? "Side button: wake" : "Side button: lock"}
         onClick={() => setUI({ phoneLocked: !ui.phoneLocked })}
-        className="absolute top-44 -right-[5px] z-10 hidden h-20 w-[6px] rounded-r-md bg-neutral-700 hover:bg-[#a84c9d] sm:block"
+        className="absolute top-44 -right-[5px] z-10 hidden h-20 w-[6px] rounded-r-md bg-neutral-700 hover:bg-[var(--tg-accent)] sm:block"
       />
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#f7f6f6] sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--tg-phone-bg)] sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
         <div className="hidden items-center justify-between px-8 pt-3 text-sm font-semibold sm:flex">
           <span>{fmtClock(now).replace(/ (AM|PM)$/, "")}</span>
           <span className="h-7 w-28 rounded-full bg-neutral-900" />
           <span>100%</span>
         </div>
-        {children}
+        <main className="relative flex min-h-0 flex-1 flex-col">
+          <h1 className="sr-only">Toggl Track, mobile prototype</h1>
+          {children}
+        </main>
       </div>
       </div>
     </div>
@@ -103,12 +107,18 @@ export function PhoneApp() {
           <p className="flex items-center gap-1 text-2xl font-bold">
             Workspace <ChevronDown className="size-5" />
           </p>
-          <Plus className="ml-auto size-6" />
-          <Settings className="ml-4 size-6" />
+          <button aria-disabled aria-label="Add, not in this prototype" onClick={() => toast("Only the Timer screen is in this prototype")} className="ml-auto grid size-11 place-items-center">
+            <Plus className="size-6" />
+          </button>
+          <button aria-disabled aria-label="Settings, not in this prototype" onClick={() => toast("Only the Timer screen is in this prototype")} className="grid size-11 place-items-center">
+            <Settings className="size-6" />
+          </button>
         </div>
         <div className="mt-3 grid grid-cols-2 rounded-full bg-black/[0.06] p-1 text-sm font-medium">
           <span className="rounded-full bg-white py-1.5 text-center shadow-sm">List</span>
-          <span className="py-1.5 text-center text-muted-foreground">Pomodoro</span>
+          <button aria-disabled onClick={() => toast("Only the Timer screen is in this prototype")} className="min-h-9 text-center text-muted-foreground">
+            Pomodoro
+          </button>
         </div>
       </div>
 
@@ -122,7 +132,7 @@ export function PhoneApp() {
         <div className="mt-2 rounded-2xl bg-white px-4 py-3 text-sm">
           <p className="flex items-center gap-2 font-medium">
             <Briefcase className="size-4" /> Work 5 hours every day
-            <span className="rounded bg-black/5 px-1.5 text-[10px] tracking-wide text-muted-foreground">EXAMPLE</span>
+            <span className="rounded bg-black/5 px-1.5 text-[11px] tracking-wide text-muted-foreground">EXAMPLE</span>
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             at least 5h · every day, <span className="text-[var(--tg-accent)]">tap to use ›</span>
@@ -130,7 +140,7 @@ export function PhoneApp() {
         </div>
 
         {review.locked && fixedNote && (
-          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[#d8f0d8] px-4 py-3 text-sm text-[#1e702a]">
+          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[var(--tg-success-bg)] px-4 py-3 text-sm text-[var(--tg-success-fg)]">
             <Lock className="mt-0.5 size-4 shrink-0" />
             <div>
               <p className="font-semibold">Yesterday fixed on web</p>
@@ -158,12 +168,12 @@ export function PhoneApp() {
               <div className="flex items-center gap-2 px-2 pb-2 text-base font-bold">
                 <span>{g.label}</span>
                 {r.problems.length > 0 && (
-                  <span className="flex items-center gap-1 rounded-full bg-[#fde8c6] px-2 py-0.5 text-[11px] font-semibold text-[#694500]">
+                  <span className="flex items-center gap-1 rounded-full bg-[var(--tg-warn-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tg-warn-fg)]">
                     <AlertTriangle className="size-3" /> {r.problems.length} to review
                   </span>
                 )}
                 {r.locked && (
-                  <span className="flex items-center gap-1 rounded-full bg-[#d8f0d8] px-2 py-0.5 text-[11px] font-semibold text-[#1e702a]">
+                  <span className="flex items-center gap-1 rounded-full bg-[var(--tg-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tg-success-fg)]">
                     <Lock className="size-3" /> Locked
                   </span>
                 )}
@@ -175,7 +185,7 @@ export function PhoneApp() {
                     const before = actions.acceptAll(g.day, r.now)
                     toast(`${g.label} fixed`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
                   }}
-                  className="mb-2 flex w-full items-center justify-between rounded-2xl bg-[#131213] px-4 py-2.5 text-sm font-semibold text-white"
+                  className="mb-2 flex min-h-11 w-full items-center justify-between rounded-2xl bg-[var(--tg-ink)] px-4 text-sm font-semibold text-white"
                 >
                   Accept all ({r.problems.filter((p) => defaultFix(p)).length})
                   <span className="font-normal tabular-nums opacity-80">
@@ -197,7 +207,7 @@ export function PhoneApp() {
                   )
                 })}
                 {gaps.map((p) => p.kind === "gap" && (
-                  <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-[#a84c9d] bg-white/60 px-4 py-3 text-sm">
+                  <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-[var(--tg-accent)] bg-white/60 px-4 py-3 text-sm">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">Planned, nothing logged</p>
                       <p className="text-xs text-muted-foreground tabular-nums">
@@ -209,7 +219,7 @@ export function PhoneApp() {
                         const before = actions.fix(p, { kind: "gap" })
                         toast(`Added ${fmtDuration(p.end - p.start)} from your plan`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
                       }}
-                      className="rounded-full bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+                      className="min-h-11 rounded-full bg-[var(--tg-accent)] px-4 text-sm font-semibold text-white"
                     >
                       Add from plan
                     </button>
@@ -224,7 +234,7 @@ export function PhoneApp() {
                     toast("Yesterday locked", { action: { label: "Undo", onClick: () => actions.unlockDay(g.day) } })
                     openScenariosSoon()
                   }}
-                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#d8f0d8] py-3 text-sm font-semibold text-[#1e702a]"
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-success-bg)] py-3 text-sm font-semibold text-[var(--tg-success-fg)]"
                 >
                   <Lock className="size-4" /> {DAYS[g.day].long} looks right
                 </button>
@@ -237,7 +247,7 @@ export function PhoneApp() {
       {running && (
         <div className="flex items-center gap-3 rounded-t-2xl border-t bg-white px-5 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
           <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(running.id)}>
-            <p className={cn("font-mono text-2xl font-bold tabular-nums", running.limit != null && now > running.limit && "text-[#a1281c]")}>
+            <p className={cn("font-mono text-2xl font-bold tabular-nums", running.limit != null && now > running.limit && "text-[var(--tg-error-text)]")}>
               {running.limit != null ? (running.limit - now < 0 ? `-${fmtTimer(now - running.limit)}` : fmtTimer(running.limit - now)) : fmtTimer(now - running.start)}
             </p>
             <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
@@ -257,7 +267,7 @@ export function PhoneApp() {
 
       {!running && <PhoneStartBar />}
 
-      <nav className="grid grid-cols-5 border-t bg-white pt-2 pb-5 text-[11px] text-muted-foreground">
+      <nav aria-label="Tabs" className="grid grid-cols-5 border-t bg-white pt-1 pb-4 text-[11px] text-muted-foreground">
         {[
           [Clock, running ? fmtDuration(now - running.start) : "Timer", true],
           [Calendar, "Calendar", false],
@@ -267,10 +277,16 @@ export function PhoneApp() {
         ].map(([Icon, label, active]) => {
           const I = Icon as React.ComponentType<{ className?: string }>
           return (
-            <span key={label as string} className={cn("flex flex-col items-center gap-1", active && "text-[var(--tg-accent)]")}>
+            <button
+              key={label as string}
+              aria-current={active ? "page" : undefined}
+              aria-disabled={!active || undefined}
+              onClick={active ? undefined : () => toast("Only the Timer screen is in this prototype")}
+              className={cn("flex min-h-12 flex-col items-center justify-center gap-1", active && "text-[var(--tg-accent-ink)]")}
+            >
               <I className="size-6" />
               {label as string}
-            </span>
+            </button>
           )
         })}
       </nav>
@@ -296,7 +312,7 @@ function PhoneStartBar() {
         onChange={(e) => setDesc(e.target.value)}
         placeholder="What are you working on?"
         aria-label="What are you working on?"
-        className="min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground"
+        className="min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-[var(--tg-accent)]"
       />
       <button
         aria-label="Start timer"
@@ -336,10 +352,10 @@ function Notification({ e, onDone, onOpen }: { e: DeviceEvent; onDone: () => voi
   const stillRunning = log?.end === null
   const stopAt = e.kind === "nudge" && stillRunning && log?.limit != null ? log.limit : null
   return (
-    <div role="alert" className="rounded-3xl bg-white/90 p-4 text-[#131213] shadow-xl backdrop-blur">
+    <div role="alert" className="rounded-3xl bg-white/90 p-4 text-[var(--tg-ink)] shadow-xl backdrop-blur">
       <button onClick={onOpen} className="block w-full text-left">
-        <span className="flex items-center gap-2 text-xs text-[#575456]">
-          <span className="grid size-5 place-items-center rounded-md bg-[#a84c9d] text-[10px] font-bold text-white">T</span>
+        <span className="flex items-center gap-2 text-xs text-[var(--tg-text-2)]">
+          <span className="grid size-5 place-items-center rounded-md bg-[var(--tg-accent)] text-[11px] font-bold text-white">T</span>
           TOGGL TRACK <span className="ml-auto">{fmtAgo(e.at)}</span>
         </span>
         <span className="mt-1.5 block font-semibold">{n.title}</span>
@@ -353,12 +369,12 @@ function Notification({ e, onDone, onOpen }: { e: DeviceEvent; onDone: () => voi
                 actions.stopTimer(log!.id, stopAt, "phone")
                 onDone()
               }}
-              className="rounded-xl bg-[#c65b4c] py-2.5 text-white"
+              className="rounded-xl bg-[var(--tg-stop-ink)] py-2.5 text-white"
             >
               Stop at {fmtClock(stopAt)}
             </button>
           ) : (
-            <button onClick={onOpen} className="rounded-xl bg-[#a84c9d] py-2.5 text-white">
+            <button onClick={onOpen} className="rounded-xl bg-[var(--tg-accent)] py-2.5 text-white">
               Review it
             </button>
           )}
@@ -381,7 +397,7 @@ function LockScreen({ notes, onDone, onOpen }: { notes: DeviceEvent[]; onDone: (
   const now = useNow()
   const d = DAYS[dayOf(now)]
   return (
-    <div className="absolute inset-0 z-30 flex flex-col bg-gradient-to-b from-[#2a1f2c] to-[#5b3b57] px-3 pt-12 text-white">
+    <div className="absolute inset-0 z-30 flex flex-col bg-gradient-to-b from-[var(--tg-lock-top)] to-[var(--tg-lock-bottom)] px-3 pt-12 text-white">
       <p className="mt-2 text-center text-sm opacity-80">
         {d.long}, {d.monthLong} {d.date}
       </p>
@@ -424,7 +440,7 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
   const total = logs.reduce((t, l) => t + endOf(l, now) - l.start, 0)
   const words = [...new Set(flags.map(flagWord))]
   return (
-    <button onClick={onOpen} className={cn("flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left", flags.length > 0 && "ring-1 ring-[#f3c26a]")}>
+    <button onClick={onOpen} className={cn("flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left", flags.length > 0 && "ring-1 ring-[var(--tg-warn-stroke)]")}>
       {logs.length > 1 && (
         <span className="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums" aria-label={`${logs.length} logs grouped`}>
           {logs.length}
@@ -437,7 +453,7 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
           {p && <span className="text-muted-foreground"> · {clientOf(p)?.name}</span>}
         </p>
         {words.length > 0 && (
-          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[#694500]">
+          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--tg-warn-fg)]">
             <AlertTriangle className="size-3" /> {words.join(" · ")} · tap to review
           </p>
         )}
@@ -455,6 +471,7 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
 
 // The drawer behind a row: what's wrong with it, and every log in it, each editable on its own.
 function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: string) => void; onClose: () => void }) {
+  const ref = useDialogFocus<HTMLDivElement>(true, onClose)
   const s = useStore()
   const now = Math.floor(useNow())
   const items = s.logs.filter((l) => ids.includes(l.id)).sort((a, b) => a.start - b.start)
@@ -473,7 +490,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/30" onClick={onClose}>
-      <div role="dialog" aria-label="Logs in this row" onClick={(e) => e.stopPropagation()} className="max-h-[85%] overflow-y-auto rounded-t-3xl bg-[#f7f6f6] pb-6">
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Logs in this row" onClick={(e) => e.stopPropagation()} className="max-h-[85%] overflow-y-auto rounded-t-3xl outline-none bg-[var(--tg-phone-bg)] pb-6">
         <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15" />
         <div className="flex items-start px-5 pt-3">
           <div className="min-w-0 flex-1">
@@ -490,21 +507,21 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
 
         {problems.length > 0 && (
           <div className="mt-3 space-y-2 px-4">
-            <p className="px-1 text-[11px] font-semibold tracking-[0.32px] text-[#694500] uppercase">To review</p>
+            <p className="px-1 text-[11px] font-semibold tracking-[0.32px] text-[var(--tg-warn-fg)] uppercase">To review</p>
             {problems.filter((p) => p.kind !== "noProject" || noProject.length === 1).map((p) => (
               <SheetProblem key={p.id} p={p} now={now} />
             ))}
             {noProject.length > 1 && (
-              <div className="rounded-2xl border border-[#f3c26a] bg-[#fffaf0] px-4 py-3 text-sm">
+              <div className="rounded-2xl border border-[var(--tg-warn-stroke)] bg-[var(--tg-warn-soft)] px-4 py-3 text-sm">
                 <p className="font-semibold">{noProject.length} logs have no project</p>
-                <p className="text-xs text-[#575456]">So they can't reach a client or a rate. Give each its own project below, or put them all on one.</p>
+                <p className="text-xs text-[var(--tg-text-2)]">So they can't reach a client or a rate. Give each its own project below, or put them all on one.</p>
                 <button
                   onClick={() => {
                     const before = s.logs
                     for (const p of noProject) if (p.kind === "noProject") actions.updateLog(p.logId, { projectId: "kka", billable: true })
                     toast(`${noProject.length} logs added to Kold Karobar A`, { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
                   }}
-                  className="mt-2 rounded-full bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+                  className="mt-2 min-h-11 rounded-full bg-[var(--tg-accent)] px-4 text-sm font-semibold text-white"
                 >
                   Add all to Kold Karobar A
                 </button>
@@ -518,7 +535,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
           {items.map((l) => {
             const flagged = problems.filter((p) => touches(p, l.id))
             return (
-              <div key={l.id} className={cn("rounded-2xl bg-white px-4 py-3", flagged.length > 0 && "ring-1 ring-[#f3c26a]")}>
+              <div key={l.id} className={cn("rounded-2xl bg-white px-4 py-3", flagged.length > 0 && "ring-1 ring-[var(--tg-warn-stroke)]")}>
                 <div className="flex items-center gap-2 text-sm">
                   <span className="flex-1 tabular-nums">
                     {fmtClock(l.start)} – {l.end === null ? "running" : fmtClock(l.end)}
@@ -526,7 +543,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
                   <span className="font-semibold tabular-nums">{fmtDuration(endOf(l, now) - l.start)}</span>
                 </div>
                 {flagged.length > 0 && (
-                  <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-[#694500]">
+                  <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-[var(--tg-warn-fg)]">
                     <AlertTriangle className="size-3" /> {[...new Set(flagged.map(flagWord))].join(" · ")}
                   </p>
                 )}
@@ -542,7 +559,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
                       const proj = projectOf(projectId)
                       actions.updateLog(l.id, { projectId, billable: proj?.rate ? true : l.billable })
                     }}
-                    className="min-w-0 flex-1 rounded-xl border bg-white px-3 py-2 text-sm"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl border bg-white px-3 text-sm"
                   >
                     <option value="">No project</option>
                     {PROJECTS.map((p) => (
@@ -551,7 +568,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
                       </option>
                     ))}
                   </select>
-                  <button onClick={() => onEdit(l.id)} className="rounded-xl border bg-white px-3 py-2 text-sm font-medium">
+                  <button onClick={() => onEdit(l.id)} className="min-h-11 rounded-xl border bg-white px-4 text-sm font-medium">
                     Edit
                   </button>
                 </div>
@@ -596,9 +613,9 @@ function SheetProblem({ p, now }: { p: Problem; now: number }) {
           : ""
   const cta = fix?.kind === "runaway" ? `Stop at ${fmtClock(fix.end)}` : fix?.kind === "overlap" ? "Count it once" : fix?.kind === "noProject" ? `Add to ${projectOf(fix.projectId)?.name}` : null
   return (
-    <div className="rounded-2xl border border-[#f3c26a] bg-[#fffaf0] px-4 py-3 text-sm">
+    <div className="rounded-2xl border border-[var(--tg-warn-stroke)] bg-[var(--tg-warn-soft)] px-4 py-3 text-sm">
       <p className="font-semibold">{titleOf(p)}</p>
-      {detail && <p className="text-xs text-[#575456]">{detail}</p>}
+      {detail && <p className="text-xs text-[var(--tg-text-2)]">{detail}</p>}
       {fix && cta && (
         <div className="mt-2 flex items-center gap-2">
           <button
@@ -606,12 +623,12 @@ function SheetProblem({ p, now }: { p: Problem; now: number }) {
               const before = actions.fix(p, fix)
               toast(cta, { action: { label: "Undo", onClick: () => actions.restore(before) } })
             }}
-            className="rounded-full bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-11 rounded-full bg-[var(--tg-accent)] px-4 text-sm font-semibold text-white"
           >
             {cta}
           </button>
-          {effect && (effect.minutes !== 0 || effect.money !== 0) && <span className="text-xs text-[#575456] tabular-nums">{signed(effect.minutes, effect.money)}</span>}
-          <button onClick={() => actions.dismiss(p.id)} className="ml-auto text-xs text-[#575456] underline">
+          {effect && (effect.minutes !== 0 || effect.money !== 0) && <span className="text-xs text-[var(--tg-text-2)] tabular-nums">{signed(effect.minutes, effect.money)}</span>}
+          <button onClick={() => actions.dismiss(p.id)} className="ml-auto min-h-11 px-2 text-sm text-[var(--tg-text-2)] underline">
             Leave it
           </button>
         </div>
@@ -640,7 +657,7 @@ function EditSheet({ log, onClose }: { log: TimeLog; onClose: () => void }) {
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col bg-black/30">
-      <div className="mt-10 flex flex-1 flex-col rounded-t-3xl bg-[#f7f6f6]">
+      <div className="mt-10 flex flex-1 flex-col rounded-t-3xl bg-[var(--tg-phone-bg)]">
         <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15" />
         <div className="flex items-center px-4 py-3">
           <button onClick={onClose} aria-label="Close" className="grid size-11 place-items-center rounded-full border bg-white">
@@ -676,7 +693,7 @@ function EditSheet({ log, onClose }: { log: TimeLog; onClose: () => void }) {
             </span>
           )}
           <span className="rounded-xl border px-3 py-2"># Add tags</span>
-          {log.billable && <span className="rounded-xl bg-[var(--tg-accent-soft)] px-3 py-2 text-[var(--tg-accent)]">✓ Billable</span>}
+          {log.billable && <span className="rounded-xl bg-[var(--tg-accent-soft)] px-3 py-2 text-[var(--tg-accent-ink)]">✓ Billable</span>}
         </div>
 
         <div className="mx-4 mt-5 rounded-2xl bg-white p-4">
@@ -704,7 +721,7 @@ function EditSheet({ log, onClose }: { log: TimeLog; onClose: () => void }) {
           </div>
           <p className="mt-5 text-center font-mono text-4xl font-bold tabular-nums">{fmtTimer(effectiveEnd - start)}</p>
           {running && end === null && (
-            <button onClick={() => setEnd(Math.floor(nowValue()))} className="mx-auto mt-3 flex items-center gap-2 rounded-full bg-[var(--tg-stop)] px-4 py-2 text-sm font-medium text-white">
+            <button onClick={() => setEnd(Math.floor(nowValue()))} className="mx-auto mt-3 flex items-center gap-2 rounded-full bg-[var(--tg-stop-ink)] px-4 py-2 text-sm font-medium text-white">
               <Square className="size-3.5 fill-current" /> Stop now
             </button>
           )}

@@ -143,7 +143,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
           onChange={(e) => setDesc(e.target.value)}
           onBlur={() => desc !== log.description && commit({ description: desc }, "Time log updated")}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="w-full rounded-md px-1 py-1 text-lg font-medium outline-none placeholder:text-muted-foreground focus:bg-muted"
+          className="w-full rounded-md px-1 py-1 text-lg font-medium outline-none placeholder:text-muted-foreground focus:bg-muted focus-visible:ring-2 focus-visible:ring-[var(--tg-accent)]"
         />
 
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -152,7 +152,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
               onClick={() => setPickProject((o) => !o)}
               className={cn(
                 "flex items-center gap-1.5 rounded-lg px-2 py-1",
-                project ? "bg-[var(--tg-planned-bg)] text-[var(--tg-planned-fg)]" : "border border-dashed border-[#cfcdcf] text-muted-foreground"
+                project ? "bg-[var(--tg-planned-bg)] text-[var(--tg-planned-fg)]" : "border border-dashed border-[var(--tg-stroke-2)] text-muted-foreground"
               )}
             >
               <Folder className="size-3.5" style={{ color: project?.color }} /> {project ? `${project.name} · ${clientOf(project)?.name}` : "Project or task"}
@@ -177,7 +177,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
               </div>
             )}
           </div>
-          <span className="flex items-center gap-1 rounded-lg border border-dashed border-[#cfcdcf] px-2 py-1 text-muted-foreground">
+          <span className="flex items-center gap-1 rounded-lg border border-dashed border-[var(--tg-stroke-2)] px-2 py-1 text-muted-foreground">
             <Tag className="size-3.5" /> Tags
           </span>
           <button
@@ -185,7 +185,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
             onClick={() => commit({ billable: !log.billable }, log.billable ? "Marked non-billable" : "Marked billable")}
             className={cn(
               "flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-medium",
-              log.billable ? "border-transparent bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "border-dashed text-muted-foreground"
+              log.billable ? "border-transparent bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]" : "border-dashed text-muted-foreground"
             )}
           >
             <DollarSign className="size-3.5" /> {log.billable ? "Billable" : "Not billable"}
@@ -193,7 +193,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
         </div>
 
         {noRate && (
-          <p className="flex items-center gap-1.5 rounded-lg bg-[#fde8c6] px-2.5 py-1.5 text-xs text-[#694500]">
+          <p className="flex items-center gap-1.5 rounded-lg bg-[var(--tg-warn-bg)] px-2.5 py-1.5 text-xs text-[var(--tg-warn-fg)]">
             <AlertTriangle className="size-3.5 shrink-0" /> No rate yet, so this bills $0. Pick a project with a rate.
           </p>
         )}
@@ -248,7 +248,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
             <span className="text-xs text-muted-foreground">A stop on an earlier day works, like yesterday at 5:00 PM.</span>
           )}
         </div>
-        {error && changed && <p className="text-xs text-[#8a0701]">{error}</p>}
+        {error && changed && <p className="text-xs text-[var(--tg-error-fg)]">{error}</p>}
 
         {overlapCount > 0 && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

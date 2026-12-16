@@ -14,7 +14,7 @@ export type State = {
   dayKey?: string // the real day this state was made on
   events: DeviceEvent[] // cross-device notices, e.g. "Timer stopped on web"
   dismissed: string[] // problems the person said no to
-  locked: { day: number; at: number }[] // "Tuesday looks right"
+  locked: { day: number; at: number; sig?: string }[] // "Tuesday looks right", with what the day looked like then
   held: TimeLog[] // older data from an offline phone, held because the day is locked
   countdown: boolean // count down to the plan end, on by default after the fix
 }
@@ -98,6 +98,25 @@ export function getState() {
   return state
 }
 
+// What a day's logs look like, so a lock can tell when the day changed after it
+export function daySig(logs: TimeLog[], day: number) {
+  return JSON.stringify(
+    logs
+      .filter((l) => dayOf(l.start) === day)
+      .map((l) => [l.id, Math.round(l.start), l.end === null ? null : Math.round(l.end), l.projectId, l.billable, l.description])
+      .sort()
+  )
+}
+
+// A locked day stays locked only while it's the day that was locked. Any change reopens it for review.
+export function lockOf(s: State, day: number) {
+  const lock = s.locked.find((x) => x.day === day)
+  if (!lock) return { locked: false, changed: false }
+  const changed = !!lock.sig && lock.sig !== daySig(s.logs, day)
+  return { locked: !changed, changed }
+}
+export const isLocked = (s: State, day: number) => lockOf(s, day).locked
+
 // Minutes covered by these logs, counting overlaps once
 export function coveredMinutes(logs: TimeLog[]) {
   let total = 0
@@ -161,7 +180,7 @@ export const actions = {
     setState((s) => ({ ...s, ...before }))
   },
   lockDay(day: number, summary: string) {
-    setState((s) => ({ ...s, locked: [...s.locked.filter((x) => x.day !== day), { day, at: Date.now() }], events: [...s.events, ev(summary, "phone", "fixed")] }))
+    setState((s) => ({ ...s, locked: [...s.locked.filter((x) => x.day !== day), { day, at: Date.now(), sig: daySig(s.logs, day) }], events: [...s.events, ev(summary, "phone", "fixed")] }))
   },
   unlockDay(day: number) {
     setState((s) => ({ ...s, locked: s.locked.filter((x) => x.day !== day) }))
