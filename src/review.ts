@@ -1,6 +1,6 @@
 // The rules Toggl AI checks a day against, and the fixes it suggests.
 // Rules decide what counts as wrong. Nothing changes until the person taps.
-import { DAY, amountOf, at, dayOf, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, overlaps, projectOf, type TimeBlock, type TimeLog } from "@/data"
+import { DAY, DAYS, amountOf, at, dayOf, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, overlaps, projectOf, type TimeBlock, type TimeLog } from "@/data"
 
 export type Problem =
   | { kind: "runaway"; id: string; logId: string; start: number; planEnd: number | null; lastActivity: number }
@@ -154,7 +154,10 @@ export function whyOf(p: Problem, logs: TimeLog[], planned: TimeBlock[], now: nu
     case "runaway": {
       const l = logs.find((x) => x.id === p.logId)
       const ran = l ? fmtDuration(endOf(l, now) - l.start) : ""
-      return `This timer started on your ${l?.device ?? "phone"} at ${fmtClock(p.start)} on Tuesday and is still running, ${ran} later. Your plan for KK ended at ${p.planEnd ? fmtClock(p.planEnd) : "the end of the block"}. Rule: a timer still running past its plan end. The brief doesn't say how long the call ran, so 17:00 is a suggestion, not a fact.`
+      const on = DAYS[dayOf(p.start)].long
+      const running = l?.end === null
+      const plan = p.planEnd ? ` Your plan for ${projectOf(l?.projectId ?? null)?.name ?? "this client"} ended at ${fmtClock(p.planEnd)}.` : ""
+      return `This timer started on your ${l?.device === "phone" ? "phone" : "laptop"} at ${fmtClock(p.start)} on ${on} and ${running ? "is still running" : "ran"}, ${ran}.${plan} Rule: ${p.planEnd ? "a timer still running past its plan end" : "a log over 8 hours"}. Toggl can't know when you stopped, so the end is a suggestion, not a fact.`
     }
     case "overlap":
       return `Two logs for KK both cover ${fmtClock(p.from)} to ${fmtClock(p.to)}. Toggl counts both, so these ${fmtDuration(p.to - p.from)} are billed twice. Rule: two logs that overlap. One person can't bill the same client twice for the same minutes.`

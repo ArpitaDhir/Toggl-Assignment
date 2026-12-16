@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Toaster } from "sonner"
 
-import { DayBanner, ReviewPane } from "@/components/review-pane"
+import { DayBanner, SidePane } from "@/components/review-pane"
 import { Sidebar } from "@/components/sidebar"
 import { TimerBar } from "@/components/timer-bar"
 import { Toolbar, WeekCalendar, type ViewMode } from "@/components/week-calendar"
@@ -13,7 +13,7 @@ import { Reports } from "@/views/reports"
 
 function TimerPage() {
   const [mode, setMode] = React.useState<ViewMode>("calendar")
-  const [range, setRange] = React.useState<"Day" | "3 Days" | "Week">("Day")
+  const [range, setRange] = React.useState<"Day" | "3 Days" | "Week">("3 Days")
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -22,7 +22,7 @@ function TimerPage() {
         <DayBanner />
         {mode === "calendar" ? <WeekCalendar range={range} /> : <ListView />}
       </div>
-      <ReviewPane />
+      <SidePane />
     </div>
   )
 }

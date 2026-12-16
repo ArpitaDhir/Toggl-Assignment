@@ -3,10 +3,11 @@ import { AlertTriangle, CalendarDays, CalendarRange, Check, ChevronDown, Chevron
 import { toast } from "sonner"
 
 import { LogPopover } from "@/components/log-popover"
-import { useReview } from "@/components/review-pane"
+import { useReview, useReviewCount } from "@/components/review-pane"
 import { defaultFix, titleOf, type Problem } from "@/review"
 import { actions } from "@/store"
 import { setUI, useUI } from "@/ui"
+import { YESTERDAY } from "@/data"
 import {
   DAY,
   DAYS,
@@ -105,8 +106,7 @@ export function Toolbar({ mode, setMode, range, setRange }: { mode: ViewMode; se
 
 function PaneToggle() {
   const ui = useUI()
-  const r = useReview()
-  const count = r.problems.length
+  const count = useReviewCount()
   return (
     <button
       onClick={() => setUI({ paneOpen: !ui.paneOpen })}
@@ -149,7 +149,9 @@ export function WeekCalendar({ range }: { range: Range }) {
   const { logs, planned } = useStore()
   const now = useNow()
   const ui = useUI()
-  const review = useReview()
+  const reviewY = useReview(YESTERDAY)
+  const reviewT = useReview(TODAY)
+  const reviewOf = (d: number) => (d === YESTERDAY ? reviewY : d === TODAY ? reviewT : null)
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const visible = RANGES[range]
   // Zoomed in while the review points at a problem, unless the person zooms out
@@ -190,9 +192,9 @@ export function WeekCalendar({ range }: { range: Range }) {
           const dayLogs = logs.filter((l) => l.start < (i + 1) * DAY && endOf(l, now) > i * DAY)
           const hasOverlap = dayLogs.some((a) => dayLogs.some((b) => overlaps(a, b, now)))
           const earned = earnedOnDay(logs, i, now)
-          const isReviewDay = i === review.day
-          const flagged = isReviewDay && review.problems.length > 0
-          const locked = isReviewDay && review.locked
+          const rv = reviewOf(i)
+          const flagged = !!rv && rv.problems.length > 0
+          const locked = !!rv && rv.locked
           return (
             <div key={d.short} className="flex flex-1 items-center gap-2 border-l px-3 py-2.5">
               <span
@@ -218,7 +220,7 @@ export function WeekCalendar({ range }: { range: Range }) {
               )}
               {flagged && (
                 <button onClick={() => setUI({ paneOpen: true })} className="ml-auto flex items-center gap-1 rounded-md bg-[#fde8c6] px-1.5 py-0.5 text-[11px] font-medium text-[#694500]">
-                  <AlertTriangle className="size-3" /> {review.problems.length} to review
+                  <AlertTriangle className="size-3" /> {rv?.problems.length} to review
                 </button>
               )}
               {locked && (
@@ -249,7 +251,7 @@ export function WeekCalendar({ range }: { range: Range }) {
               now={now}
               showLabels={visible.length <= 3}
               hourPx={HOUR_PX}
-              problems={i === review.day ? review.problems : []}
+              problems={reviewOf(i)?.problems ?? []}
               focusId={ui.focus?.id ?? null}
             />
           ))}
@@ -305,7 +307,18 @@ function DayColumn({
         <div key={h} className="absolute inset-x-0 border-t border-border/70" style={{ top: h * HOUR_PX }} />
       ))}
 
-      <div className="relative w-1/2">
+      <div
+        className="relative w-1/2"
+        onClick={(e) => {
+          if (e.target !== e.currentTarget) return
+          const rect = e.currentTarget.getBoundingClientRect()
+          const mins = Math.round((((e.clientY - rect.top) / HOUR_PX) * 60) / 15) * 15
+          const start = dayStart + mins
+          const id = actions.addLog({ description: "", projectId: null, start, end: start + 60, billable: false, device: "laptop" })
+          setUI({ openLogId: id })
+        }}
+        title="Click to add a time log"
+      >
         {showLabels && <ColLabel text="LOGGED" />}
         {dayLogs.map((l) => {
           const s = Math.max(l.start, dayStart) - dayStart
@@ -403,7 +416,7 @@ function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number;
     )
   }
 
-  const label = p.kind === "runaway" ? "End here? 5:00 PM, from your plan" : "Suggested from your plan"
+  const label = p.kind === "runaway" ? (p.planEnd ? `End here? ${fmtClock(p.planEnd)}, from your plan` : "Still running") : "Suggested from your plan"
   return (
     <div
       className={cn(

@@ -5,6 +5,7 @@ import { LogPopover } from "@/components/log-popover"
 import { WeekTotals } from "@/components/week-calendar"
 import { DAY, DAYS, TODAY, YESTERDAY, clientOf, endOf, fmtClock, fmtDuration, fmtTimer, loggedOnDay, projectOf } from "@/data"
 import { actions, nowValue, useNow, useStore } from "@/store"
+import { setUI } from "@/ui"
 
 export function ListView() {
   const { logs, planned } = useStore()
@@ -27,7 +28,17 @@ export function ListView() {
                 <span className="text-xs text-muted-foreground">
                   {DAYS[d].short}, Dec {DAYS[d].date}
                 </span>
-                <Plus className="size-4 text-muted-foreground" />
+                <button
+                  aria-label={`Add a time log to ${label}`}
+                  onClick={() => {
+                    const start = d === TODAY ? Math.floor(now) - 60 : d * DAY + 9 * 60
+                    const id = actions.addLog({ description: "", projectId: null, start, end: start + 60, billable: false, device: "laptop" })
+                    setUI({ openLogId: id })
+                  }}
+                  className="grid size-6 place-items-center rounded hover:bg-muted"
+                >
+                  <Plus className="size-4 text-muted-foreground" />
+                </button>
                 <span className="ml-auto font-semibold tabular-nums">{fmtDuration(loggedOnDay(items, d, now))}</span>
               </div>
               {items.map((l) => {

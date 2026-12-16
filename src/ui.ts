@@ -4,9 +4,10 @@ import * as React from "react"
 type UI = {
   paneOpen: boolean
   focus: { id: string; start: number; end: number; at: number } | null
+  openLogId: string | null // a log whose edit popover should open, e.g. one just added
 }
 
-let ui: UI = { paneOpen: true, focus: null }
+let ui: UI = { paneOpen: true, focus: null, openLogId: null }
 const listeners = new Set<() => void>()
 
 export function setUI(patch: Partial<UI>) {

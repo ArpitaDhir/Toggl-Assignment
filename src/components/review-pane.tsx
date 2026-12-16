@@ -1,24 +1,21 @@
 import * as React from "react"
-import { AlertTriangle, Bell, Check, Clock, Copy, Lock, Smartphone, Sparkles, Undo2, X } from "lucide-react"
+import { AlertTriangle, Bell, Briefcase, Check, ChevronDown, Clock, Copy, Lock, MoreHorizontal, Plus, Smartphone, Sparkles, Undo2, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { DAYS, YESTERDAY, at, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
-import { LAST_ACTIVITY_NOTE, applyAll, defaultFix, effectOf, findProblems, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
+import { DAYS, TODAY, YESTERDAY, at, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
+import { applyAll, defaultFix, effectOf, findProblems, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
 import { actions, useNow, useStore } from "@/store"
 import { focusOn, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
-const DAY_NAME = "Tuesday"
+export const dayName = (d: number) => DAYS[d].long
+const dayChip = (d: number) => `${DAYS[d].short}, Dec ${DAYS[d].date}`
 
-export function useReview() {
+export function useReview(day: number = YESTERDAY) {
   const s = useStore()
   const now = Math.floor(useNow()) // whole minutes, so money reads $330, not $330.01
-  const day = YESTERDAY
   const problems = findProblems(s.logs, s.planned, day, now, s.dismissed)
   const locked = s.locked.some((x) => x.day === day)
-  const logged = loggedOnDay(s.logs, day, now)
-  const planned = plannedOnDay(s.planned, day)
-  const earned = earnedOnDay(s.logs, day, now)
   const after = applyAll(s.logs, s.planned, day, now, s.dismissed)
   return {
     s,
@@ -26,12 +23,19 @@ export function useReview() {
     day,
     problems: locked ? [] : problems,
     locked,
-    logged,
-    planned,
-    earned,
+    logged: loggedOnDay(s.logs, day, now),
+    planned: plannedOnDay(s.planned, day),
+    earned: earnedOnDay(s.logs, day, now),
     afterLogged: loggedOnDay(after, day, now),
     afterEarned: earnedOnDay(after, day, now),
   }
+}
+
+// Total problems across the days the review covers, for the side pane toggle
+export function useReviewCount() {
+  const y = useReview(YESTERDAY)
+  const t = useReview(TODAY)
+  return y.problems.length + t.problems.length
 }
 
 function undoToast(message: string, before: ReturnType<typeof actions.fix>) {
@@ -40,13 +44,13 @@ function undoToast(message: string, before: ReturnType<typeof actions.fix>) {
 
 // The banner above the calendar. Replaces "Back at it?", which only restarts the last timer.
 export function DayBanner() {
-  const r = useReview()
+  const r = useReview(YESTERDAY)
   const ui = useUI()
   if (r.locked) {
     return (
       <div className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#d8f0d8] px-4 py-2.5 text-sm text-[#1e702a]">
         <Lock className="size-4 shrink-0" />
-        <span className="font-semibold">{DAY_NAME} looks right.</span>
+        <span className="font-semibold">{dayName(r.day)} looks right.</span>
         <span className="tabular-nums">
           {fmtDuration(r.logged)} logged · {fmtUSD(r.earned)} for KK · locked
         </span>
@@ -57,12 +61,12 @@ export function DayBanner() {
   return (
     <div role="status" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#fde8c6] px-4 py-2.5 text-sm text-[#694500]">
       <AlertTriangle className="size-4 shrink-0" />
-      <span className="font-semibold">Yesterday needs a look.</span>
-      <span className="tabular-nums">
+      <span className="font-semibold whitespace-nowrap">Yesterday needs a look.</span>
+      <span className="min-w-0 truncate tabular-nums">
         {fmtDuration(r.logged)} logged, about {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned at $20/h
       </span>
       {!ui.paneOpen && (
-        <button onClick={() => setUI({ paneOpen: true })} className="ml-auto rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 font-semibold text-white">
+        <button onClick={() => setUI({ paneOpen: true })} className="ml-auto shrink-0 rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 font-semibold text-white">
           Review {r.problems.length}
         </button>
       )}
@@ -70,56 +74,80 @@ export function DayBanner() {
   )
 }
 
-export function ReviewPane() {
-  const r = useReview()
+// Toggl's right side pane. The review sits on top when a day needs a look; Goals and Tasks stay below.
+export function SidePane() {
   const ui = useUI()
+  const today = useReview(TODAY)
+  const s = useStore()
   if (!ui.paneOpen) return null
-
   return (
-    <aside aria-label="Review yesterday" className="flex w-[380px] shrink-0 flex-col border-l bg-background">
-      <div className="flex items-start gap-2 border-b px-5 py-4">
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">
-            <Sparkles className="size-3.5 text-[var(--tg-accent)]" /> Toggl AI checked yesterday
-          </p>
-          <h2 className="mt-1 text-lg font-semibold">
-            {DAY_NAME}, Dec {DAYS[r.day].date}
-          </h2>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {fmtDuration(r.logged)} logged · {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned
-          </p>
-        </div>
-        <button aria-label="Close review" onClick={() => setUI({ paneOpen: false })} className="grid size-8 place-items-center rounded-lg hover:bg-muted">
-          <X className="size-4" />
-        </button>
-      </div>
-
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-        {r.s.held.length > 0 && <HeldCard log={r.s.held[0]} now={r.now} />}
-        {r.locked ? (
-          <Locked />
-        ) : r.problems.length ? (
-          <>
-            <AcceptAll />
-            {r.problems.map((p) => (
-              <ProblemCard key={p.id} p={p} />
-            ))}
-            <p className="px-1 text-xs text-muted-foreground">Nothing changes until you tap. Every fix can be undone.</p>
-          </>
-        ) : (
-          <AllClear />
+    <aside aria-label="Side pane" className="flex w-[380px] shrink-0 flex-col border-l bg-background">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {s.held.length > 0 && (
+          <div className="px-5 pt-4">
+            <HeldCard log={s.held[0]} now={today.now} />
+          </div>
         )}
+        <DayReview day={YESTERDAY} />
+        {today.problems.length > 0 && <DayReview day={TODAY} />}
+        <GoalsAndTasks />
       </div>
     </aside>
   )
 }
 
-function AcceptAll() {
-  const r = useReview()
+function DayReview({ day }: { day: number }) {
+  const r = useReview(day)
+  const [open, setOpen] = React.useState(true)
+  return (
+    <section aria-label={`Review ${dayName(day)}`} className="border-b">
+      <div className="flex items-start gap-2 px-5 pt-4 pb-3">
+        <button onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">
+            <Sparkles className="size-3.5 text-[var(--tg-accent)]" /> Toggl AI checked {day === TODAY ? "today" : "yesterday"}
+            <ChevronDown className={cn("size-3.5 transition-transform", !open && "-rotate-90")} />
+          </p>
+          <h2 className="mt-1 text-lg font-semibold">
+            {dayName(day)}, Dec {DAYS[day].date}
+          </h2>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {fmtDuration(r.logged)} logged · {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned
+          </p>
+        </button>
+        {day === YESTERDAY && (
+          <button aria-label="Close side pane" onClick={() => setUI({ paneOpen: false })} className="grid size-8 place-items-center rounded-lg hover:bg-muted">
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="space-y-3 px-5 pb-4">
+          {r.locked ? (
+            <Locked day={day} />
+          ) : r.problems.length ? (
+            <>
+              <AcceptAll day={day} />
+              {r.problems.map((p) => (
+                <ProblemCard key={p.id} p={p} day={day} />
+              ))}
+              <p className="px-1 text-xs text-muted-foreground">Nothing changes until you tap. Every fix can be undone.</p>
+            </>
+          ) : (
+            <AllClear day={day} />
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function AcceptAll({ day }: { day: number }) {
+  const r = useReview(day)
   return (
     <button
       onClick={() => {
-        const before = actions.acceptAll(r.day, r.now)
+        const before = actions.acceptAll(day, r.now)
         undoToast(`Accepted ${r.problems.length} fixes`, before)
       }}
       className="flex w-full items-center gap-3 rounded-full bg-[#1c1a1c] py-2 pr-4 pl-4 text-left text-sm text-white hover:bg-[#3c393b]"
@@ -133,16 +161,17 @@ function AcceptAll() {
 }
 
 function issueOf(p: Problem, logs: TimeLog[], now: number) {
+  const rate = (mins: number) => fmtUSD((mins / 60) * 20)
   switch (p.kind) {
     case "runaway": {
       const l = logs.find((x) => x.id === p.logId)
       const mins = l ? endOf(l, now) - l.start : 0
-      return `Running ${fmtDuration(mins)} · ${fmtUSD((mins / 60) * 20)} so far`
+      return `${l?.end === null ? "Running" : "Ran"} ${fmtDuration(mins)} · ${rate(mins)} so far`
     }
     case "overlap":
-      return `${fmtDuration(p.to - p.from)} counted twice · ${fmtUSD(((p.to - p.from) / 60) * 20)}`
+      return `${fmtDuration(p.to - p.from)} counted twice · ${rate(p.to - p.from)}`
     case "gap":
-      return `${fmtDuration(p.end - p.start)} planned, ${fmtUSD(((p.end - p.start) / 60) * 20)} not logged`
+      return `${fmtDuration(p.end - p.start)} planned, ${rate(p.end - p.start)} not logged`
     case "noProject":
       return "Bills $0. No client or rate"
     case "over24":
@@ -152,22 +181,30 @@ function issueOf(p: Problem, logs: TimeLog[], now: number) {
 
 const ICONS = { runaway: Clock, overlap: Copy, gap: Clock, noProject: AlertTriangle, over24: AlertTriangle }
 
-function ProblemCard({ p }: { p: Problem }) {
-  const r = useReview()
+const toHHMM = (min: number) => {
+  const m = ((min % 1440) + 1440) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+}
+
+function ProblemCard({ p, day }: { p: Problem; day: number }) {
+  const r = useReview(day)
   const ui = useUI()
   const [why, setWhy] = React.useState(false)
-  const [chosen, setFix] = React.useState<Fix | null>(defaultFix(p))
-  const [endMode, setEndMode] = React.useState<"plan" | "last" | "type">("plan")
-  const [typed, setTyped] = React.useState("17:30")
+  const [chosen, setChosen] = React.useState<Fix | null>(defaultFix(p))
+  const planEnd = p.kind === "runaway" ? p.planEnd : null
+  const [endMode, setEndMode] = React.useState<"plan" | "last" | "type">(planEnd ? "plan" : "type")
+  const [typed, setTyped] = React.useState(() => toHHMM(p.kind === "runaway" ? (p.planEnd ? p.planEnd + 30 : p.start + 60) : 0))
   const focused = ui.focus?.id === p.id
   const Icon = ICONS[p.kind]
   const typedEnd = (() => {
     const [h, m] = typed.split(":").map(Number)
-    return Number.isNaN(h) ? at(1, 17) : at(1, h, m || 0)
+    return Number.isNaN(h) ? at(day, 17) : at(day, h, m || 0)
   })()
   const fix: Fix | null =
-    p.kind === "runaway" ? { kind: "runaway", end: endMode === "plan" ? (p.planEnd ?? p.start + 60) : endMode === "last" ? p.lastActivity : typedEnd } : chosen
+    p.kind === "runaway" ? { kind: "runaway", end: endMode === "plan" && p.planEnd ? p.planEnd : endMode === "last" ? p.lastActivity : typedEnd } : chosen
   const effect = fix ? effectOf(r.s.logs, p, fix, r.now) : null
+  const logA = p.kind === "overlap" ? r.s.logs.find((l) => l.id === p.a) : null
+  const block = p.kind === "gap" ? r.s.planned.find((b) => b.start <= p.start && b.end >= p.start) : null
 
   const focus = () => {
     const s = p.kind === "overlap" ? p.from : p.kind === "over24" ? at(p.day, 0) : p.start
@@ -177,12 +214,10 @@ function ProblemCard({ p }: { p: Problem }) {
 
   const accept = () => {
     if (!fix) return
-    const before = actions.fix(p, fix)
-    undoToast(`${titleOf(p)} fixed`, before)
+    undoToast(`${titleOf(p)} fixed`, actions.fix(p, fix))
   }
   const dismiss = () => {
-    const before = actions.dismiss(p.id)
-    undoToast(p.kind === "gap" ? "Left empty" : "Left as it is", before)
+    undoToast(p.kind === "gap" ? "Left empty" : "Left as it is", actions.dismiss(p.id))
   }
 
   return (
@@ -204,22 +239,24 @@ function ProblemCard({ p }: { p: Problem }) {
           <div className="space-y-2">
             <p className="text-xs font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">Stop</p>
             <div className="flex items-center gap-2 text-sm tabular-nums">
-              <span className="rounded-md bg-muted px-2 py-1">Tue, Dec 15</span>
-              <span className="rounded-md bg-muted px-2 py-1 font-medium">{fmtClock(fix.end)}</span>
-              <span className="text-xs text-muted-foreground">date shown, so it ends on Tuesday</span>
+              <span className="rounded-md bg-muted px-2 py-1 whitespace-nowrap">{dayChip(day)}</span>
+              <span className="rounded-md bg-muted px-2 py-1 font-medium whitespace-nowrap">{fmtClock(fix.end)}</span>
+              <span className="text-xs text-muted-foreground">the date shows, so it ends on {dayName(day)}</span>
             </div>
-            <Choice on={endMode === "plan"} onClick={() => setEndMode("plan")}>
-              5:00 PM · from your plan
-            </Choice>
+            {p.planEnd && (
+              <Choice on={endMode === "plan"} onClick={() => setEndMode("plan")}>
+                {fmtClock(p.planEnd)} · from your plan
+              </Choice>
+            )}
             <Choice on={endMode === "last"} onClick={() => setEndMode("last")}>
-              4:30 PM · last activity, {LAST_ACTIVITY_NOTE}
+              {fmtClock(p.lastActivity)} · last activity, the last thing Toggl saw
             </Choice>
             <label className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5", endMode === "type" && "bg-[var(--tg-accent-soft)]")}>
               <input type="radio" checked={endMode === "type"} onChange={() => setEndMode("type")} className="accent-[var(--tg-accent)]" />
               Type a time
               <input
                 type="time"
-                aria-label="Stop time on Tuesday"
+                aria-label={`Stop time on ${dayName(day)}`}
                 value={typed}
                 onFocus={() => setEndMode("type")}
                 onChange={(e) => {
@@ -232,14 +269,14 @@ function ProblemCard({ p }: { p: Problem }) {
           </div>
         )}
 
-        {p.kind === "overlap" && fix?.kind === "overlap" && (
+        {p.kind === "overlap" && chosen?.kind === "overlap" && (
           <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">The 20 min counts once, whichever you trim.</p>
-            <Choice on={fix.trim === "later"} onClick={() => setFix({ kind: "overlap", trim: "later" })}>
+            <p className="text-xs text-muted-foreground">The {fmtDuration(p.to - p.from)} counts once, whichever you trim.</p>
+            <Choice on={chosen.trim === "later"} onClick={() => setChosen({ kind: "overlap", trim: "later" })}>
               Start the {fmtClock(p.from)} log at {fmtClock(p.to)}
             </Choice>
-            <Choice on={fix.trim === "earlier"} onClick={() => setFix({ kind: "overlap", trim: "earlier" })}>
-              End the 1:00 PM log at {fmtClock(p.from)}
+            <Choice on={chosen.trim === "earlier"} onClick={() => setChosen({ kind: "overlap", trim: "earlier" })}>
+              End the {logA ? fmtClock(logA.start) : ""} log at {fmtClock(p.from)}
             </Choice>
           </div>
         )}
@@ -247,7 +284,7 @@ function ProblemCard({ p }: { p: Problem }) {
         {p.kind === "gap" && (
           <p>
             Add a log, {fmtClock(p.start)} to {fmtClock(p.end)}, for {projectOf(p.projectId)?.name ?? "KK"}.{" "}
-            <span className="text-muted-foreground">From your 3:00 PM plan.</span>
+            <span className="text-muted-foreground">From your plan{block ? ` for ${projectOf(block.projectId)?.name ?? "KK"}` : ""}.</span>
           </p>
         )}
 
@@ -256,7 +293,7 @@ function ProblemCard({ p }: { p: Problem }) {
 
         {effect && (
           <p className="mt-2 text-xs font-medium text-[var(--tg-text-2)] tabular-nums">
-            Changes Tuesday by {signed(effect.minutes, effect.money)}
+            Changes {dayName(day)} by {signed(effect.minutes, effect.money)}
           </p>
         )}
       </div>
@@ -266,11 +303,11 @@ function ProblemCard({ p }: { p: Problem }) {
           <Sparkles className="size-3.5" /> Why?
         </button>
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={dismiss} aria-label={p.kind === "gap" ? "Not work, leave it empty" : "Leave it"} className="flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium hover:bg-muted">
+          <button onClick={dismiss} className="flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium hover:bg-muted">
             <X className="size-3.5" /> {p.kind === "gap" ? "Not work" : "Leave it"}
           </button>
           {fix && (
-            <button onClick={accept} aria-label="Accept fix" className="flex h-8 items-center gap-1 rounded-lg border border-[#9dcc9f] bg-[#d8f0d8] px-2.5 text-xs font-semibold text-[#1e702a] hover:bg-[#c3e6c3]">
+            <button onClick={accept} className="flex h-8 items-center gap-1 rounded-lg border border-[#9dcc9f] bg-[#d8f0d8] px-2.5 text-xs font-semibold text-[#1e702a] hover:bg-[#c3e6c3]">
               <Check className="size-3.5" /> Accept
             </button>
           )}
@@ -290,11 +327,11 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
   )
 }
 
-function AllClear() {
-  const r = useReview()
+function AllClear({ day }: { day: number }) {
+  const r = useReview(day)
   return (
     <div className="rounded-lg border p-4">
-      <p className="text-sm font-semibold">{DAY_NAME} adds up</p>
+      <p className="text-sm font-semibold">{dayName(day)} adds up</p>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
         {[
           ["Logged", fmtDuration(r.logged)],
@@ -310,24 +347,24 @@ function AllClear() {
       <p className="mt-3 text-xs text-muted-foreground">Locking it keeps the fix. If your phone syncs older data later, Toggl asks first.</p>
       <button
         onClick={() => {
-          actions.lockDay(r.day, `Yesterday fixed on web. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
-          toast(`${DAY_NAME} locked`, { action: { label: "Undo", onClick: () => actions.unlockDay(r.day) } })
+          actions.lockDay(day, `Yesterday fixed on web. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
+          toast(`${dayName(day)} locked`, { action: { label: "Undo", onClick: () => actions.unlockDay(day) } })
         }}
         className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--tg-accent)] text-sm font-semibold text-white hover:bg-[#632e5c]"
       >
-        <Lock className="size-4" /> {DAY_NAME} looks right
+        <Lock className="size-4" /> {dayName(day)} looks right
       </button>
     </div>
   )
 }
 
-function Locked() {
-  const r = useReview()
+function Locked({ day }: { day: number }) {
+  const r = useReview(day)
   return (
     <>
       <div className="rounded-lg bg-[#d8f0d8] p-4 text-[#1e702a]">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <Lock className="size-4" /> {DAY_NAME} is locked
+          <Lock className="size-4" /> {dayName(day)} is locked
         </p>
         <p className="mt-1 text-2xl font-semibold tabular-nums">
           {fmtDuration(r.logged)} · {fmtUSD(r.earned)}
@@ -368,8 +405,8 @@ function Locked() {
         </button>
       </div>
 
-      <button onClick={() => actions.unlockDay(r.day)} className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground hover:text-foreground">
-        <Undo2 className="size-3.5" /> Reopen {DAY_NAME}
+      <button onClick={() => actions.unlockDay(day)} className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground hover:text-foreground">
+        <Undo2 className="size-3.5" /> Reopen {dayName(day)}
       </button>
     </>
   )
@@ -396,7 +433,50 @@ function HeldCard({ log, now }: { log: TimeLog; now: number }) {
   )
 }
 
-export function usePaneCount() {
-  const r = useReview()
-  return r.problems.length
+// Goals and Tasks, as Toggl's side pane shows them today
+function GoalsAndTasks() {
+  return (
+    <div className="space-y-5 px-5 py-4 text-sm">
+      <section>
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold">Goals</h3>
+          <button aria-label="Add goal" className="grid size-6 place-items-center rounded-md border">
+            <Plus className="size-3.5" />
+          </button>
+          <ChevronDown className="ml-auto size-4 text-muted-foreground" />
+        </div>
+        <div className="mt-2 flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
+          <span className="grid size-8 place-items-center rounded-full border border-dashed">
+            <Briefcase className="size-4 text-muted-foreground" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">Work 5 hours every day</span>
+            <span className="block truncate text-xs text-muted-foreground">at least 5h · every day · tap to use</span>
+          </span>
+          <span className="rounded bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground">Example</span>
+        </div>
+        <button className="mt-2 flex items-center gap-1.5 rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white">
+          <Plus className="size-3.5" /> New goal
+        </button>
+      </section>
+      <section>
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold">Tasks</h3>
+          <button aria-label="Add task" className="grid size-6 place-items-center rounded-md border">
+            <Plus className="size-3.5" />
+          </button>
+        </div>
+        <div className="mt-2 rounded-lg border px-3 py-2.5">
+          <p className="flex items-center gap-2 font-medium">
+            <span className="truncate">Kold Karobar Experience Design</span>
+            <MoreHorizontal className="ml-auto size-4 shrink-0 text-muted-foreground" />
+          </p>
+          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <UserRound className="size-3.5" /> Unassigned
+          </p>
+        </div>
+        <button className="mt-2 w-full rounded-lg border px-3 py-1.5 text-left text-xs text-muted-foreground">Add task</button>
+      </section>
+    </div>
+  )
 }

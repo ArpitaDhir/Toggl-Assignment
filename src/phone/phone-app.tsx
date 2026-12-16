@@ -154,6 +154,8 @@ export function PhoneApp() {
         </div>
       )}
 
+      {!running && <PhoneStartBar />}
+
       <nav className="grid grid-cols-5 border-t bg-white pt-2 pb-5 text-[11px] text-muted-foreground">
         {[
           [Clock, running ? fmtDuration(now - running.start) : "Timer", true],
@@ -175,6 +177,31 @@ export function PhoneApp() {
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
       {push && <PushNotice text={push} onClose={() => setPush(null)} />}
     </>
+  )
+}
+
+function PhoneStartBar() {
+  const [desc, setDesc] = React.useState("")
+  return (
+    <div className="flex items-center gap-3 rounded-t-2xl border-t bg-white px-5 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+      <input
+        value={desc}
+        onChange={(e) => setDesc(e.target.value)}
+        placeholder="What are you working on?"
+        aria-label="What are you working on?"
+        className="min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground"
+      />
+      <button
+        aria-label="Start timer"
+        onClick={() => {
+          actions.startTimer({ description: desc, projectId: "kka", billable: true }, nowValue(), "phone")
+          setDesc("")
+        }}
+        className="grid size-14 place-items-center rounded-full bg-[var(--tg-accent)] text-white"
+      >
+        <Play className="size-5 fill-current" />
+      </button>
+    </div>
   )
 }
 

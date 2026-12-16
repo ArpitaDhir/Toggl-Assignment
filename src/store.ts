@@ -2,7 +2,7 @@
 // open in two tabs or side by side, stay in sync live.
 import * as React from "react"
 
-import { SEED_LOGS, SEED_PLANNED, START_NOW, at, type TimeBlock, type TimeLog } from "@/data"
+import { DAYS, SEED_LOGS, SEED_PLANNED, START_NOW, at, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
 import { applyAll, applyFix, type Fix, type Problem } from "@/review"
 
 export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" }
@@ -99,8 +99,9 @@ export const actions = {
     const before = { logs: state.logs, dismissed: state.dismissed }
     setState((s) => {
       const logs = applyFix(s.logs, p, f)
-      const stoppedRunning = p.kind === "runaway" && s.logs.find((l) => l.id === p.logId)?.end === null
-      return { ...s, logs, events: stoppedRunning ? [...s.events, ev("Timer stopped on web at 5:00 PM Tuesday", "phone", "stopped")] : s.events }
+      const stoppedRunning = p.kind === "runaway" && f.kind === "runaway" && s.logs.find((l) => l.id === p.logId)?.end === null
+      const text = f.kind === "runaway" ? `Timer stopped on web at ${fmtClock(f.end)} ${DAYS[dayOf(f.end)].long}` : ""
+      return { ...s, logs, events: stoppedRunning ? [...s.events, ev(text, "phone", "stopped")] : s.events }
     })
     return before
   },
@@ -115,9 +116,29 @@ export const actions = {
       const wasRunning = s.logs.some((l) => l.end === null)
       const logs = applyAll(s.logs, s.planned, day, now, s.dismissed)
       const nowRunning = logs.some((l) => l.end === null)
-      return { ...s, logs, events: wasRunning && !nowRunning ? [...s.events, ev("Timer stopped on web at 5:00 PM Tuesday", "phone", "stopped")] : s.events }
+      const stopped = logs.find((l) => s.logs.some((o) => o.id === l.id && o.end === null) && l.end !== null)
+      const text = stopped?.end != null ? `Timer stopped on web at ${fmtClock(stopped.end)} ${DAYS[dayOf(stopped.end)].long}` : "Timer stopped on web"
+      return { ...s, logs, events: wasRunning && !nowRunning ? [...s.events, ev(text, "phone", "stopped")] : s.events }
     })
     return before
+  },
+  // Like Toggl: starting a timer stops the one that's running, at now
+  startTimer(draft: { description: string; projectId: string | null; billable: boolean }, now: number, device: "laptop" | "phone" = "laptop") {
+    const id = `${device}-${Date.now()}`
+    setState((s) => ({
+      ...s,
+      logs: [
+        ...s.logs.map((l) => (l.end === null ? { ...l, end: Math.floor(now) } : l)),
+        { id, ...draft, start: Math.floor(now), end: null, device },
+      ],
+      events: [...s.events, ev(`Timer started on ${device === "phone" ? "phone" : "web"}`, device === "phone" ? "web" : "phone", "stopped")],
+    }))
+    return id
+  },
+  addLog(log: Omit<TimeLog, "id">) {
+    const id = `add-${Date.now()}`
+    setState((s) => ({ ...s, logs: [...s.logs, { id, ...log }] }))
+    return id
   },
   restore(before: { logs: TimeLog[]; dismissed: string[] }) {
     setState((s) => ({ ...s, ...before }))
