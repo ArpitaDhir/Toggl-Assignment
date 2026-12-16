@@ -56,8 +56,8 @@ Routes. `/` is the web app. `/phone` is the phone app, full screen on a real pho
 Needs Node 20 or later.
 
 ```bash
-git clone https://github.com/ArpitaDhir/toggl-assignment.git
-cd toggl-assignment
+git clone https://github.com/ArpitaDhir/Toggl-Assignment.git
+cd Toggl-Assignment
 npm install
 npm run dev
 ```
