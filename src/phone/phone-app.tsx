@@ -13,29 +13,40 @@ import { useDialogFocus } from "@/lib/use-dialog-focus"
 import { cn } from "@/lib/utils"
 
 // The phone app: a phone-sized screen of the same account. Opens full screen on a real phone.
+// Inside side by side, the phone always shows in its frame, even though its window is narrow
+const forceFrame = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("frame")
+
 export function PhoneFrame({ children }: { children: React.ReactNode }) {
   const now = useNow()
   const { phoneLocked } = useStore()
+  const f = forceFrame
   return (
-    <div className="grid h-full place-items-center overflow-hidden bg-neutral-100 sm:py-4">
-      <div className="relative h-full w-full sm:h-auto sm:w-auto">
-      <button
-        aria-label={phoneLocked ? "Wake the phone" : "Lock the phone"}
-        title={phoneLocked ? "Side button: wake" : "Side button: lock"}
-        onClick={() => actions.lockPhone(!phoneLocked)}
-        className="absolute top-44 -right-[5px] z-10 hidden h-20 w-[6px] rounded-r-md bg-neutral-700 hover:bg-[var(--tg-accent)] sm:block"
-      />
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--tg-phone-bg)] sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
-        <div className="hidden items-center justify-between px-8 pt-3 text-sm font-semibold sm:flex">
-          <span>{fmtClock(now).replace(/ (AM|PM)$/, "")}</span>
-          <span className="h-7 w-28 rounded-full bg-neutral-900" />
-          <span>100%</span>
+    <div className={cn("grid h-full place-items-center overflow-hidden", f ? "bg-[#e7e5e6] py-3" : "bg-neutral-100 sm:py-4")}>
+      <div className={cn("relative", f ? "" : "h-full w-full sm:h-auto sm:w-auto")}>
+        <button
+          aria-label={phoneLocked ? "Wake the phone" : "Lock the phone"}
+          title={phoneLocked ? "Side button: wake" : "Side button: lock"}
+          onClick={() => actions.lockPhone(!phoneLocked)}
+          className={cn("absolute top-44 -right-[5px] z-10 h-20 w-[6px] rounded-r-md bg-neutral-700 hover:bg-[var(--tg-accent)]", f ? "block" : "hidden sm:block")}
+        />
+        <div
+          className={cn(
+            "relative flex flex-col overflow-hidden bg-[var(--tg-phone-bg)]",
+            f
+              ? "h-[min(844px,calc(100svh-24px))] w-[390px] rounded-[3rem] border-[12px] border-neutral-900 shadow-2xl"
+              : "h-full w-full sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl"
+          )}
+        >
+          <div className={cn("items-center justify-between px-8 pt-3 text-sm font-semibold", f ? "flex" : "hidden sm:flex")}>
+            <span>{fmtClock(now).replace(/ (AM|PM)$/, "")}</span>
+            <span className="h-7 w-28 rounded-full bg-neutral-900" />
+            <span>100%</span>
+          </div>
+          <main className="relative flex min-h-0 flex-1 flex-col">
+            <h1 className="sr-only">Toggl Track, mobile prototype</h1>
+            {children}
+          </main>
         </div>
-        <main className="relative flex min-h-0 flex-1 flex-col">
-          <h1 className="sr-only">Toggl Track, mobile prototype</h1>
-          {children}
-        </main>
-      </div>
       </div>
     </div>
   )

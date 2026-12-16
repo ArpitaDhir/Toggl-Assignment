@@ -104,11 +104,24 @@ export function App() {
   }
 
   if (path === "/both") {
+    // Each view sits in its own device, so it's clear which screen you're looking at
     return (
-      <div className="flex h-svh flex-col">
-        <div className="flex min-h-0 flex-1">
-          <Web />
-          <iframe src="/phone?embed=1" title="Mobile prototype" className="h-full w-[400px] shrink-0 border-l bg-neutral-100" />
+      <div className="flex h-svh flex-col bg-[#e7e5e6]">
+        <div className="flex min-h-0 flex-1 gap-4 p-4 pr-2">
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-background shadow-xl ring-1 ring-black/10">
+            <div className="flex h-9 shrink-0 items-center gap-3 border-b bg-[var(--tg-bg-2)] px-3" aria-hidden>
+              <span className="flex gap-1.5">
+                <span className="size-3 rounded-full bg-[#e0605a]" />
+                <span className="size-3 rounded-full bg-[#e3b341]" />
+                <span className="size-3 rounded-full bg-[#5fbf55]" />
+              </span>
+              <span className="mx-auto rounded-md bg-white px-12 py-0.5 text-xs text-[var(--tg-text-2)]">Toggl Track on the web</span>
+            </div>
+            <div className="flex min-h-0 flex-1 [zoom:0.86]">
+              <Web />
+            </div>
+          </div>
+          <iframe src="/phone?embed=1&frame=1" title="Mobile prototype" className="h-full w-[420px] shrink-0 bg-transparent" />
         </div>
         <ProtoBar where="both" />
         <ServerAlerts />

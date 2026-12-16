@@ -95,7 +95,7 @@ Four changes, each tied to the brief.
 
 1. **Phone sync conflict.** An offline phone that comes back with older data never changes the day on its own. Web and phone both show "Your phone and web disagree", each version with its time and money, and "Keep web" or "Phone was right". On a locked day, web stays until you pick.
 2. **Countdown to the plan end by default.** At zero the server pushes "Time's up" with "Stop at" the plan end and "Keep going". Web shows the same, instead of minus time.
-3. **A timer that checks in, firmer over time.** Past the plan end, a light orange "Still on KK?" with "Stop at 5:00 PM". After 11 PM, orange, "It's late. Still working?". Past 12 hours, red, "Did you forget it?" with "Review it". Past 24 hours, red, and a push to the phone. "Still working" quiets it until the next level. It sits in the side pane, or under the timer when the pane is closed.
+3. **A timer that checks in, firmer over time.** Past the plan end, a light orange "Still on KK?" with "Stop at 5:00 PM". After 11 PM, orange, "It's late. Still working?". Past 12 hours, red, "Did you forget it?" with "Review it". Past 24 hours, red, and a push to the phone. With no plan behind it, it checks in after 2 hours, "Still working?", like Netflix's "Are you still watching?". After 4 hours it offers "Add to plan" before midnight, or asks "It's late. Still working?" after. After 8 hours it's red, the same rule the review flags. "Still working" quiets it until the next level. It sits in the side pane, or under the timer when the pane is closed.
 4. Onboarding asks "Do you bill clients by the hour?" and the rate, sets up the client before tasks, and the phone skips onboarding when web did it.
 
 ## User stories and acceptance criteria

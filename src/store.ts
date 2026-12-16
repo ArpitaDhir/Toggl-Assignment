@@ -268,6 +268,13 @@ export const actions = {
   deleteLog(id: string) {
     setState((s) => ({ ...s, logs: s.logs.filter((l) => l.id !== id) }))
   },
+  // "Add to plan" on a long timer with no plan: plan it from its start to the next half hour after now
+  planRunning(id: string, now: number) {
+    const log = state.logs.find((l) => l.id === id)
+    if (!log) return
+    const end = Math.ceil((now + 1) / 30) * 30
+    setState((s) => ({ ...s, planned: [...s.planned, { id: `plan-${Date.now()}`, description: log.description, projectId: log.projectId, start: log.start, end }] }))
+  },
   lockPhone(on: boolean) {
     setState((s) => ({ ...s, phoneLocked: on }))
   },

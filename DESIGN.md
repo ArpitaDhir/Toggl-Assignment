@@ -129,7 +129,7 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 | Phone fixed banner | "Yesterday fixed on web. 4h for KK" | Success tint card |
 | Sync conflict card | "Your phone and web disagree". Web and phone rows with time and money, "Keep web" and "Phone was right". Same card on both devices | Warning stroke `#F3C26A` on `#FFFAF0`, white comparison table |
 | Flagged row and drawer | Amber ring on a phone row, and a bottom sheet with the fix and each log | 16px radius cards, warning stroke, 44px controls |
-| Run alert | Four levels for a running timer. Past the plan end, light orange with a check. After 11 PM, orange. Past 12 and 24 hours, red with Review it. "Still working" quiets it to the next level | Warning soft, warning, then error tint. In the side pane when open, under the timer when closed |
+| Run alert | Four levels for a running timer. With a plan: past the plan end, light orange with a check. After 11 PM, orange. Past 12 hours, red. With no plan: 2 hours, "Still working?". 4 hours, "Add to plan" before midnight or "It's late" after. 8 hours, red. Both: 24 hours, red, with a push. "Still working" quiets it to the next level | Warning soft, warning, then error tint. In the side pane when open, under the timer when closed |
 | Push notification | "Time's up" with "Stop at 5:00 PM" and "Keep going". "Running over 24 hours" with "Review it" | iOS notification, white at 90%, 24px radius. Stop uses `#C65B4C` |
 | Lock screen | Date, time, the notifications, "Open Toggl" | Dark aubergine gradient from the accent family |
 

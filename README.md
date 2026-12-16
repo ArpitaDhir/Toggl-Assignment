@@ -2,7 +2,7 @@
 
 A working prototype for the Toggl Senior Product Designer (AI-Native) assignment. A freelancer opens Toggl the morning after a messy day and fixes it in under a minute, on web, and sees the same result on the phone.
 
-**Live prototype** https://toggl-assignment-pi.vercel.app/both
+**Live prototype** https://toggl-assignment-pi.vercel.app
 
 ![Web and phone side by side](public/preview.png)
 
@@ -43,7 +43,7 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 
 ## Try it
 
-1. Open [/both](https://toggl-assignment-pi.vercel.app/both) for web and phone side by side.
+1. Open the [web prototype](https://toggl-assignment-pi.vercel.app). Switch to Mobile or Side by side from the bar at the bottom.
 2. Look at yesterday. Read the banner and the day header.
 3. Open the review. Tap each card to see the problem on the calendar.
 4. Fix each one with ✓, or tap "Accept all".
@@ -52,7 +52,7 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 7. On the phone, logs with the same description and project group into one row, like Toggl. A row with a problem is flagged. Tap it to fix it, give each log its own project, or combine them.
 8. The bar at the bottom switches between Web, Mobile and Side by side, locks the phone, and starts over. It also shows the time. The prototype runs on your real clock: yesterday is always the brief's day, and the forgotten timer started at 4:30 PM yesterday.
 
-Routes. `/` is the web app. `/phone` is the phone app, full screen on a real phone. `/both` shows both. Web and phone share state, so a change in one shows in the other, even in two tabs.
+Routes. `/` is the web app. `/phone` is the phone app, full screen on a real phone. `/both` shows both side by side, each in its own device frame. Web and phone share state, so a change in one shows in the other, even in two tabs.
 
 ## How it's built
 
