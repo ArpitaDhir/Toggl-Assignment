@@ -1,25 +1,107 @@
-# Fix yesterday, prototype
+# Fix yesterday
 
-Toggl Senior Product Designer assignment. Frontend only, fake data.
+A working prototype for the Toggl Senior Product Designer (AI-Native) assignment. A freelancer opens Toggl the morning after a messy day and fixes it in under a minute, on web, and sees the same result on the phone.
 
-## Run it
+**Live prototype** https://toggl-assignment-pi.vercel.app/both
+
+![Web and phone side by side](public/preview.png)
+
+## Contents
+
+- [The brief](#the-brief)
+- [What the prototype shows](#what-the-prototype-shows)
+- [Try it](#try-it)
+- [Run it locally](#run-it-locally)
+- [How it's built](#how-its-built)
+- [Project structure](#project-structure)
+- [Docs](#docs)
+- [Limits](#limits)
+
+## The brief
+
+A freelancer signed up to Toggl yesterday to bill clients by the hour. Yesterday afternoon looks like this.
+
+- 13:00 to 15:00 and 15:00 to 17:00, two planned blocks for the client
+- 13:00 to 14:10 and 13:50 to 14:30, two time logs that overlap
+- Nothing logged between 14:30 and 16:30
+- 16:30, a timer started on the phone, still running
+
+The outcome. They fix yesterday on the web, fast, and trust the result. It's right on the phone too. Day two is when they decide whether Toggl is worth keeping, so the fix should leave them wanting to come back.
+
+## What the prototype shows
+
+1. **The day tells the truth.** The day header reads "18h 20m logged · 4h planned · $366 earned", and a banner says "Yesterday needs a look".
+2. **The review finds the problems.** It opens in the side pane with one card per problem. Each card has its reason, its money effect, and ✓ and ✕. Each card zooms the calendar to the problem.
+3. **Fixes are suggestions.** Dashed blocks, Toggl's own "Plan tomorrow?" pattern. The forgotten timer gets an end on Tuesday, 17:00 from the plan. The overlap counts once. The empty plan gets a log from the plan.
+4. **Accept all is informed.** The pill shows "18h 20m becomes 4h, $80" before the tap.
+5. **"Why?"** Toggl AI explains a flag using the rule that found it.
+6. **"Tuesday looks right"** locks the day, so a late phone sync can't undo it.
+7. **The phone agrees.** The timer stops and the phone shows what changed on web.
+8. **Reasons to come back.** The day is ready to bill, and next time the phone nudges at the plan end.
+
+## Try it
+
+1. Open [/both](https://toggl-assignment-pi.vercel.app/both) for web and phone side by side.
+2. Look at Tuesday. Read the banner and the day header.
+3. Open the review. Tap each card to see the problem on the calendar.
+4. Fix each one with ✓, or tap "Accept all".
+5. Tap "Tuesday looks right". Watch the phone.
+6. In the sidebar, under Prototype, try "Phone was offline" and "Next time at 17:00".
+7. "Reset scenario" starts again.
+
+Routes. `/` is the web app. `/phone` is the phone app, full screen on a real phone. `/both` shows both. Web and phone share state, so a change in one shows in the other, even in two tabs.
+
+## Run it locally
+
+Needs Node 20 or later.
+
+```bash
+git clone https://github.com/ArpitaDhir/toggl-assignment.git
+cd toggl-assignment
 npm install
 npm run dev
+```
 
-## Routes
-- `/` web app: Timer (Split calendar with Day, 3 Days and Week, or List), Reports, Projects, Clients
-- `/phone` phone app: timer list and the Edit time log sheet. Full screen on a real phone
-- `/both` web and phone side by side
+Then open http://localhost:5173/both.
 
-The web and phone views share state through localStorage, so changes in one show up in the other live, even in separate tabs. "Reset scenario" in the sidebar restores the brief's afternoon. The clock starts at Wednesday 09:00 and ticks in real time.
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Starts the dev server |
+| `npm run build` | Type checks and builds to `dist/` |
+| `npm run preview` | Serves the built app |
+| `npm run lint` | Runs ESLint |
 
-## Stack
-Vite, React, TypeScript, Tailwind, shadcn/ui on Radix (Nova preset), sonner for toasts. Light theme colours and Inter font taken from the current Toggl web app.
+## How it's built
 
-## Seed data
-`src/data.ts` holds exactly the afternoon from the brief, with "now" set to Wednesday 09:00.
-- Planned blocks 13:00 to 15:00 and 15:00 to 17:00
-- Time logs 13:00 to 14:10 (laptop) and 13:50 to 14:30 (phone), overlapping
-- Nothing logged 14:30 to 16:30
-- Timer started on the phone at 16:30, still running
-- Client KK, project Kold Karobar A, $20 an hour, billable. Logs named Task A, Task B and Forgotten Timer, matching the real Toggl account used for testing
+- Vite, React 19, TypeScript, Tailwind CSS 4
+- [shadcn/ui](https://ui.shadcn.com) on Radix, the public component library, with sonner for toasts and lucide icons
+- Colours, type and spacing taken from the live Toggl web app. See [DESIGN.md](DESIGN.md)
+- No backend. State lives in `localStorage`, so web and phone stay in step across tabs. This stands in for the server-held day state the PRD describes
+- The clock starts at Wednesday 09:00 and ticks in real time
+- Built with an AI coding agent, directed by a written design spec. See [DESIGN.md](DESIGN.md) and [docs/PRD.md](docs/PRD.md)
+
+## Project structure
+
+```
+src/
+  data.ts            Seed data for the brief, money and time helpers
+  review.ts          The rules that find problems, and the fixes
+  store.ts           Shared state for web and phone
+  components/        Web parts: sidebar, timer bar, calendar, review pane
+  phone/             The phone app
+  views/             List, Reports, Projects and Clients
+docs/PRD.md          Product requirements
+DESIGN.md            Design tokens and patterns
+```
+
+## Docs
+
+- [PRD](docs/PRD.md). Problem, scope, stories, acceptance criteria, metrics
+- [DESIGN.md](DESIGN.md). Tokens from Toggl's UI, components, writing, accessibility
+
+## Limits
+
+- Fake data for one account, one client and one rate, $20 an hour
+- The server, push notifications and offline sync are simulated in the browser
+- Invoicing, Reports and onboarding are out of scope. Reports shows the fixed totals
+- Built for a laptop browser and a phone browser. Not tested on tablets

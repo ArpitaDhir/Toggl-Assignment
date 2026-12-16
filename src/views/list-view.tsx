@@ -37,7 +37,7 @@ export function ListView() {
                 return (
                   <LogPopover key={l.id} log={l}>
                     <div className="flex cursor-pointer items-center gap-3 px-6 py-2 pl-16 text-sm hover:bg-muted/50">
-                      <span className="font-medium">{l.description}</span>
+                      <span className={l.description ? "font-medium" : "italic text-muted-foreground"}>{l.description || "No description"}</span>
                       {p && (
                         <span className="flex items-center gap-1 text-xs font-medium" style={{ color: p.color }}>
                           <Folder className="size-3.5 fill-current" /> {p.name}

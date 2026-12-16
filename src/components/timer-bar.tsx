@@ -13,10 +13,10 @@ export function TimerBar() {
 
   return (
     <div className="flex h-16 items-center gap-3 px-6">
-      <span className={cn("text-2xl font-semibold tracking-tight", !running && "text-muted-foreground/70")}>
-        {running ? running.description : "What are you working on?"}
+      <span className={cn("min-w-0 truncate text-xl font-semibold tracking-tight", !running && "text-muted-foreground/70", running && !running.description && "text-muted-foreground")}>
+        {running ? running.description || "No description" : "What are you working on?"}
       </span>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
         {project ? (
           <span className="flex items-center gap-1.5 rounded-lg bg-[var(--tg-planned-bg)] px-2.5 py-1.5 text-sm font-medium text-[var(--tg-planned-fg)]">
             <Folder className="size-4" style={{ color: project.color }} />
@@ -28,7 +28,7 @@ export function TimerBar() {
             <Folder className="size-4" /> Project or task
           </span>
         )}
-        <span className="flex items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-sm text-muted-foreground">
+        <span className="hidden items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-sm text-muted-foreground 2xl:flex">
           <Tag className="size-3.5" /> Tags
         </span>
         <DollarSign className={cn("size-5", running?.billable ? "text-[var(--tg-accent)]" : "text-muted-foreground")} />

@@ -1,7 +1,12 @@
 import * as React from "react"
-import { CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Copy, DollarSign, LayoutGrid, List, Settings, Smartphone } from "lucide-react"
+import { AlertTriangle, CalendarDays, CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, DollarSign, LayoutGrid, List, Lock, Minus, PanelRight, Plus, Settings, Smartphone, X } from "lucide-react"
+import { toast } from "sonner"
 
 import { LogPopover } from "@/components/log-popover"
+import { useReview } from "@/components/review-pane"
+import { defaultFix, titleOf, type Problem } from "@/review"
+import { actions } from "@/store"
+import { setUI, useUI } from "@/ui"
 import {
   DAY,
   DAYS,
@@ -10,6 +15,9 @@ import {
   fmtClock,
   fmtDuration,
   loggedOnDay,
+  earnedOnDay,
+  fmtUSD,
+  descOf,
   overlaps,
   plannedOnDay,
   projectOf,
@@ -20,7 +28,8 @@ import {
 import { useNow, useStore } from "@/store"
 import { cn } from "@/lib/utils"
 
-const HOUR_PX = 60
+const BASE_PX = 60
+const ZOOM_PX = 132
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
 const RANGES = { Day: [1], "3 Days": [0, 1, 2], Week: [0, 1, 2, 3, 4, 5, 6] } as const
 type Range = keyof typeof RANGES
@@ -30,13 +39,13 @@ export type ViewMode = "calendar" | "list"
 export function Toolbar({ mode, setMode, range, setRange }: { mode: ViewMode; setMode: (m: ViewMode) => void; range?: Range; setRange?: (r: Range) => void }) {
   const [open, setOpen] = React.useState(false)
   return (
-    <div className="flex items-center gap-2 px-6 pb-3">
+    <div className="flex items-center gap-2 px-6 pb-3 whitespace-nowrap">
       <div className="flex items-center rounded-lg border">
         <button className="grid size-9 place-items-center" aria-label="Previous">
           <ChevronLeft className="size-4" />
         </button>
         <span className="flex items-center gap-2 px-3 text-sm">
-          <CalendarDays className="size-4" /> This week <span className="text-muted-foreground">• W51</span>
+          <CalendarDays className="size-4" /> This week <span className="hidden text-muted-foreground xl:inline">• W51</span>
         </span>
         <button className="grid size-9 place-items-center" aria-label="Next">
           <ChevronRight className="size-4" />
@@ -88,8 +97,27 @@ export function Toolbar({ mode, setMode, range, setRange }: { mode: ViewMode; se
           </span>
         </div>
         <Settings className="size-5 text-muted-foreground" />
+        <PaneToggle />
       </div>
     </div>
+  )
+}
+
+function PaneToggle() {
+  const ui = useUI()
+  const r = useReview()
+  const count = r.problems.length
+  return (
+    <button
+      onClick={() => setUI({ paneOpen: !ui.paneOpen })}
+      aria-label={`${ui.paneOpen ? "Close" : "Open"} side pane${count ? `, ${count} to review` : ""}`}
+      className={cn("relative grid size-9 place-items-center rounded-lg", ui.paneOpen ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground hover:bg-muted")}
+    >
+      <PanelRight className="size-5" />
+      {count > 0 && (
+        <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-[#c65b4c] px-1 text-[10px] font-semibold text-white">{count}</span>
+      )}
+    </button>
   )
 }
 
@@ -120,25 +148,51 @@ export function WeekTotals({ logs, planned, now }: { logs: TimeLog[]; planned: T
 export function WeekCalendar({ range }: { range: Range }) {
   const { logs, planned } = useStore()
   const now = useNow()
+  const ui = useUI()
+  const review = useReview()
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const visible = RANGES[range]
+  // Zoomed in while the review points at a problem, unless the person zooms out
+  const [override, setOverride] = React.useState<{ at: number; value: boolean } | null>(null)
+  const focusAt = ui.focus?.at ?? 0
+  const zoomed = override && override.at === focusAt ? override.value : !!ui.focus
+  const setZoomed = (value: boolean) => setOverride({ at: focusAt, value })
+  const HOUR_PX = zoomed ? ZOOM_PX : BASE_PX
 
   React.useEffect(() => {
-    scrollRef.current?.scrollTo({ top: HOUR_PX * 12 })
+    scrollRef.current?.scrollTo({ top: BASE_PX * 12 })
   }, [])
+
+  // The review zooms the calendar to a problem, so short logs and ones near midnight are easy to see
+  React.useEffect(() => {
+    if (!ui.focus) return
+    const top = (((ui.focus.start % DAY) / 60) * ZOOM_PX) - 60
+    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: Math.max(0, top), behavior: "smooth" }))
+  }, [ui.focus?.at]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <WeekTotals logs={logs} planned={planned} now={now} />
 
       <div className="flex border-b pr-3">
-        <div className="w-16 shrink-0" />
+        <div className="flex w-16 shrink-0 items-center justify-center gap-0.5 text-muted-foreground">
+          <button aria-label="Zoom out" onClick={() => setZoomed(false)} className={cn("grid size-6 place-items-center rounded hover:bg-muted", !zoomed && "opacity-40")}>
+            <Minus className="size-3.5" />
+          </button>
+          <button aria-label="Zoom in" onClick={() => setZoomed(true)} className={cn("grid size-6 place-items-center rounded hover:bg-muted", zoomed && "opacity-40")}>
+            <Plus className="size-3.5" />
+          </button>
+        </div>
         {visible.map((i) => {
           const d = DAYS[i]
           const lg = loggedOnDay(logs, i, now)
           const pl = plannedOnDay(planned, i)
           const dayLogs = logs.filter((l) => l.start < (i + 1) * DAY && endOf(l, now) > i * DAY)
           const hasOverlap = dayLogs.some((a) => dayLogs.some((b) => overlaps(a, b, now)))
+          const earned = earnedOnDay(logs, i, now)
+          const isReviewDay = i === review.day
+          const flagged = isReviewDay && review.problems.length > 0
+          const locked = isReviewDay && review.locked
           return (
             <div key={d.short} className="flex flex-1 items-center gap-2 border-l px-3 py-2.5">
               <span
@@ -154,8 +208,24 @@ export function WeekCalendar({ range }: { range: Range }) {
                 <p className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
                   {hasOverlap && <Copy className="size-3 text-[var(--tg-accent)]" />}
                   <span className={lg ? "text-[var(--tg-accent)]" : ""}>{lg ? fmtDuration(lg) : "–"}</span> / {pl ? fmtDuration(pl) : "–"}
+                  {earned > 0 && <span className="font-medium text-foreground"> · {fmtUSD(earned)}</span>}
                 </p>
               </div>
+              {lg > DAY && (
+                <span className="flex items-center gap-1 rounded-md bg-[#fde8c6] px-1.5 py-0.5 text-[11px] font-medium text-[#694500]">
+                  <AlertTriangle className="size-3" /> Over 24h
+                </span>
+              )}
+              {flagged && (
+                <button onClick={() => setUI({ paneOpen: true })} className="ml-auto flex items-center gap-1 rounded-md bg-[#fde8c6] px-1.5 py-0.5 text-[11px] font-medium text-[#694500]">
+                  <AlertTriangle className="size-3" /> {review.problems.length} to review
+                </button>
+              )}
+              {locked && (
+                <span className="ml-auto flex items-center gap-1 rounded-md bg-[#d8f0d8] px-1.5 py-0.5 text-[11px] font-medium text-[#1e702a]">
+                  <Lock className="size-3" /> Locked
+                </span>
+              )}
             </div>
           )
         })}
@@ -171,7 +241,17 @@ export function WeekCalendar({ range }: { range: Range }) {
             ))}
           </div>
           {visible.map((i) => (
-            <DayColumn key={i} day={i} logs={logs} planned={planned} now={now} showLabels={visible.length <= 3} />
+            <DayColumn
+              key={i}
+              day={i}
+              logs={logs}
+              planned={planned}
+              now={now}
+              showLabels={visible.length <= 3}
+              hourPx={HOUR_PX}
+              problems={i === review.day ? review.problems : []}
+              focusId={ui.focus?.id ?? null}
+            />
           ))}
         </div>
       </div>
@@ -179,7 +259,25 @@ export function WeekCalendar({ range }: { range: Range }) {
   )
 }
 
-function DayColumn({ day, logs, planned, now, showLabels }: { day: number; logs: TimeLog[]; planned: TimeBlock[]; now: number; showLabels: boolean }) {
+function DayColumn({
+  day,
+  logs,
+  planned,
+  now,
+  showLabels,
+  hourPx: HOUR_PX,
+  problems,
+  focusId,
+}: {
+  day: number
+  logs: TimeLog[]
+  planned: TimeBlock[]
+  now: number
+  showLabels: boolean
+  hourPx: number
+  problems: Problem[]
+  focusId: string | null
+}) {
   const dayStart = day * DAY
   const dayEnd = dayStart + DAY
   const dayLogs = logs.filter((l) => l.start < dayEnd && endOf(l, now) > dayStart)
@@ -233,7 +331,7 @@ function DayColumn({ day, logs, planned, now, showLabels }: { day: number; logs:
               >
                 <p className="flex items-center gap-1 font-semibold">
                   {hasOverlap && <Copy className="size-3 shrink-0" aria-label="Overlaps another log" />}
-                  <span className="truncate">{l.description}</span>
+                  <span className={cn("truncate", !l.description && "font-medium italic opacity-90")}>{descOf(l)}</span>
                 </p>
                 <p className="truncate opacity-85">{project?.name}</p>
                 <p className="mt-0.5 flex items-center gap-1 opacity-85">
@@ -259,7 +357,7 @@ function DayColumn({ day, logs, planned, now, showLabels }: { day: number; logs:
               className="absolute inset-x-0.5 overflow-hidden rounded-md bg-[var(--tg-planned-bg)] px-1.5 py-1 text-[11px] leading-tight text-[var(--tg-planned-fg)]"
               style={{ top: (s / 60) * HOUR_PX + 1, height: ((e - s) / 60) * HOUR_PX - 2 }}
             >
-              <p className="truncate font-semibold">{b.description}</p>
+              <p className="truncate font-semibold">{b.description || "Planned"}</p>
               <p className="truncate">
                 {project?.name} · {clientOf(project)?.name}
               </p>
@@ -272,10 +370,75 @@ function DayColumn({ day, logs, planned, now, showLabels }: { day: number; logs:
         })}
       </div>
 
+      {problems.map((p) => (
+        <Ghost key={p.id} p={p} dayStart={dayStart} hourPx={HOUR_PX} focused={focusId === p.id} />
+      ))}
+
       {showNow && (
         <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-[var(--tg-accent)]" style={{ top: ((now - dayStart) / 60) * HOUR_PX }}>
           <span className="absolute -left-1.5 -top-[7px] size-3 rounded-full bg-[var(--tg-accent)]" />
         </div>
+      )}
+    </div>
+  )
+}
+
+// Suggested fixes drawn on the calendar the way Toggl draws "Plan tomorrow?": dashed, with ✓ and ✕
+function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number; hourPx: number; focused: boolean }) {
+  const range = p.kind === "overlap" ? [p.from, p.to] : p.kind === "gap" ? [p.start, p.end] : p.kind === "runaway" ? [p.start, p.planEnd ?? p.start + 60] : null
+  if (!range) return null
+  const top = ((range[0] - dayStart) / 60) * hourPx
+  const height = Math.max(18, ((range[1] - range[0]) / 60) * hourPx)
+  const fix = defaultFix(p)
+
+  if (p.kind === "overlap") {
+    return (
+      <div
+        aria-label="20 min counted twice"
+        className={cn("pointer-events-none absolute left-0 z-[5] w-1/2 rounded-sm border-y-2 border-[#e89081]", focused && "ring-2 ring-[var(--tg-accent)]")}
+        style={{ top, height, background: "repeating-linear-gradient(135deg, rgba(232,144,129,.55), rgba(232,144,129,.55) 4px, transparent 4px, transparent 8px)" }}
+      >
+        <span className="absolute -top-5 left-1 rounded bg-[#f8d5cf] px-1 text-[10px] font-semibold whitespace-nowrap text-[#8a0701]">Counted twice</span>
+      </div>
+    )
+  }
+
+  const label = p.kind === "runaway" ? "End here? 5:00 PM, from your plan" : "Suggested from your plan"
+  return (
+    <div
+      className={cn(
+        "absolute left-0.5 z-[6] flex w-[calc(50%-4px)] items-start justify-between gap-1 rounded-md border-2 border-dashed border-[var(--tg-accent)] bg-white/85 px-1.5 py-1 text-[11px] leading-tight text-[#632e5c]",
+        focused && "ring-4 ring-[#f6e5f3]"
+      )}
+      style={{ top, height }}
+    >
+      <span className="min-w-0">
+        <span className="block truncate font-semibold">{titleOf(p)}</span>
+        {height > 30 && <span className="block truncate">{label}</span>}
+      </span>
+      {fix && (
+        <span className="flex shrink-0 gap-1">
+          <button
+            aria-label="Accept fix"
+            onClick={() => {
+              const before = actions.fix(p, fix)
+              toast(`${titleOf(p)} fixed`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+            }}
+            className="grid size-5 place-items-center rounded border border-[#9dcc9f] bg-[#d8f0d8] text-[#1e702a]"
+          >
+            <Check className="size-3" />
+          </button>
+          <button
+            aria-label="Leave it"
+            onClick={() => {
+              const before = actions.dismiss(p.id)
+              toast("Left as it is", { action: { label: "Undo", onClick: () => actions.restore(before) } })
+            }}
+            className="grid size-5 place-items-center rounded border bg-white text-foreground"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
       )}
     </div>
   )

@@ -1,7 +1,10 @@
 import * as React from "react"
-import { BarChart3, Briefcase, Calendar, Check, ChevronDown, ChevronRight, Clock, DollarSign, EyeOff, Folder, ListChecks, Play, Plus, Settings, Sparkles, Square, X } from "lucide-react"
+import { AlertTriangle, BarChart3, Briefcase, Calendar, Check, ChevronDown, ChevronRight, Clock, DollarSign, EyeOff, Folder, ListChecks, Lock, Play, Plus, Settings, Sparkles, Square, X } from "lucide-react"
+import { toast } from "sonner"
 
-import { DAY, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, loggedOnDay, projectOf, type TimeLog } from "@/data"
+import { useReview } from "@/components/review-pane"
+
+import { DAY, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
 import { actions, nowValue, useNow, useStore } from "@/store"
 import { cn } from "@/lib/utils"
 
@@ -21,10 +24,34 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
   )
 }
 
+// Notices from the other device. The server pushes them, so they arrive with the app closed too.
+function useDeviceEvents(onEvent: (text: string, kind?: string) => void) {
+  const { events } = useStore()
+  const seen = React.useRef<Set<string> | null>(null)
+  React.useEffect(() => {
+    if (!seen.current) {
+      seen.current = new Set(events.map((e) => e.id))
+      return
+    }
+    for (const e of events) {
+      if (seen.current.has(e.id)) continue
+      seen.current.add(e.id)
+      if (e.to === "phone" || e.to === "both") onEvent(e.text, e.kind)
+    }
+  }, [events]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function PhoneApp() {
-  const { logs } = useStore()
+  const { logs, events } = useStore()
   const now = useNow()
+  const review = useReview()
   const [editing, setEditing] = React.useState<string | null>(null)
+  const [push, setPush] = React.useState<string | null>(null)
+  useDeviceEvents((text, kind) => {
+    if (kind === "nudge") setPush(text)
+    else toast(text)
+  })
+  const fixedNote = [...events].reverse().find((e) => e.kind === "fixed")
   const running = logs.find((l) => l.end === null)
   const groups = [
     { label: "Today", day: TODAY },
@@ -66,14 +93,36 @@ export function PhoneApp() {
           </p>
         </div>
 
+        {review.locked && fixedNote && (
+          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[#d8f0d8] px-4 py-3 text-sm text-[#1e702a]">
+            <Lock className="mt-0.5 size-4 shrink-0" />
+            <div>
+              <p className="font-semibold">Yesterday fixed on web</p>
+              <p className="tabular-nums">
+                {fmtDuration(review.logged)} for KK · {fmtUSD(review.earned)}. Locked, so this phone can't undo it.
+              </p>
+            </div>
+          </div>
+        )}
+
         <p className="mt-5 px-2 text-sm font-bold">YOUR ACTIVITY</p>
         {groups.map((g) => {
           const items = logs.filter((l) => l.start < (g.day + 1) * DAY && endOf(l, now) > g.day * DAY && dayOf(l.start) === g.day).sort((a, b) => b.start - a.start)
           return (
             <div key={g.label} className="mt-3">
-              <div className="flex justify-between px-2 pb-2 text-base font-bold">
+              <div className="flex items-center gap-2 px-2 pb-2 text-base font-bold">
                 <span>{g.label}</span>
-                <span className="tabular-nums">{fmtDuration(loggedOnDay(logs, g.day, now))}</span>
+                {g.day === review.day && review.problems.length > 0 && (
+                  <span className="flex items-center gap-1 rounded-full bg-[#fde8c6] px-2 py-0.5 text-[11px] font-semibold text-[#694500]">
+                    <AlertTriangle className="size-3" /> {review.problems.length} to review
+                  </span>
+                )}
+                {g.day === review.day && review.locked && (
+                  <span className="flex items-center gap-1 rounded-full bg-[#d8f0d8] px-2 py-0.5 text-[11px] font-semibold text-[#1e702a]">
+                    <Lock className="size-3" /> Locked
+                  </span>
+                )}
+                <span className="ml-auto tabular-nums">{fmtDuration(loggedOnDay(logs, g.day, now))}</span>
               </div>
               <div className="space-y-2">
                 {items.map((l) => (
@@ -91,7 +140,7 @@ export function PhoneApp() {
           <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(running.id)}>
             <p className="font-mono text-2xl font-bold tabular-nums">{fmtTimer(now - running.start)}</p>
             <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
-              {running.description} · <Folder className="size-3.5" style={{ color: projectOf(running.projectId)?.color }} />
+              {running.description || "No description"} · <Folder className="size-3.5" style={{ color: projectOf(running.projectId)?.color }} />
               {projectOf(running.projectId)?.name}
             </p>
           </button>
@@ -124,7 +173,42 @@ export function PhoneApp() {
       </nav>
 
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
+      {push && <PushNotice text={push} onClose={() => setPush(null)} />}
     </>
+  )
+}
+
+// What the 17:00 nudge looks like on the lock screen. Sent by the server, so it arrives with the app closed.
+function PushNotice({ text, onClose }: { text: string; onClose: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col bg-gradient-to-b from-[#2a1f2c] to-[#5b3b57] px-3 pt-12 text-white">
+      <p className="mx-auto rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Next time, on a day like Tuesday</p>
+      <p className="mt-2 text-center text-sm opacity-80">Tuesday, December 15</p>
+      <p className="text-center text-7xl font-semibold tracking-tight tabular-nums">5:00</p>
+      <div role="alert" className="mt-8 rounded-3xl bg-white/85 p-4 text-[#131213] shadow-xl backdrop-blur">
+        <div className="flex items-center gap-2 text-xs text-[#575456]">
+          <span className="grid size-5 place-items-center rounded-md bg-[#a84c9d] text-[10px] font-bold text-white">T</span>
+          TOGGL TRACK <span className="ml-auto">now</span>
+        </div>
+        <p className="mt-2 font-semibold">Still on KK?</p>
+        <p className="text-sm">{text.replace("Still on KK? ", "")} Your timer has run 30 min.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-semibold">
+          <button
+            onClick={() => {
+              onClose()
+              toast("Stopped at 5:00 PM from the lock screen")
+            }}
+            className="rounded-xl bg-[#c65b4c] py-2.5 text-white"
+          >
+            Stop at 5:00 PM
+          </button>
+          <button onClick={onClose} className="rounded-xl bg-black/[0.06] py-2.5">
+            Keep going
+          </button>
+        </div>
+      </div>
+      <p className="mt-auto pb-8 text-center text-xs opacity-70">Sent by Toggl's server, so it arrives with the app closed</p>
+    </div>
   )
 }
 
@@ -197,7 +281,7 @@ function EditSheet({ log, onClose }: { log: TimeLog; onClose: () => void }) {
 
         <div className="px-5 pt-2">
           <p className="text-3xl font-bold tabular-nums">{fmtDuration(effectiveEnd - start)}</p>
-          <p className="text-lg">{log.description}</p>
+          <p className="text-lg">{log.description || "No description"}</p>
         </div>
 
         <div className="flex flex-wrap gap-2 px-5 pt-4 text-sm">

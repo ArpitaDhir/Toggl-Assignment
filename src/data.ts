@@ -29,7 +29,7 @@ export const CLIENTS: Client[] = [
 ]
 
 export const PROJECTS: Project[] = [
-  { id: "kka", name: "Kold Karobar A", clientId: "kk", color: "#4f681d", rate: 20, fixedFee: 500 },
+  { id: "kka", name: "Kold Karobar A", clientId: "kk", color: "#4f681d", rate: 20 },
   { id: "internal", name: "Internal", clientId: "c2", color: "#c0392b", rate: null },
 ]
 
@@ -41,19 +41,21 @@ export type TimeLog = {
   end: number | null // null = running
   billable: boolean
   device: "laptop" | "phone"
+  fromPlan?: boolean // added by the review from a planned block
 }
 
 export type TimeBlock = { id: string; description: string; projectId: string | null; start: number; end: number }
 
+// The brief names no tasks, so nothing carries a description. Toggl shows these as "No description".
 export const SEED_PLANNED: TimeBlock[] = [
-  { id: "p1", description: "Task A", projectId: "kka", start: at(1, 13), end: at(1, 15) },
-  { id: "p2", description: "Task B", projectId: "kka", start: at(1, 15), end: at(1, 17) },
+  { id: "p1", description: "", projectId: "kka", start: at(1, 13), end: at(1, 15) },
+  { id: "p2", description: "", projectId: "kka", start: at(1, 15), end: at(1, 17) },
 ]
 
 export const SEED_LOGS: TimeLog[] = [
-  { id: "l1", description: "Task A", projectId: "kka", start: at(1, 13), end: at(1, 14, 10), billable: true, device: "laptop" },
-  { id: "l2", description: "Task B", projectId: "kka", start: at(1, 13, 50), end: at(1, 14, 30), billable: true, device: "phone" },
-  { id: "l3", description: "Forgotten Timer", projectId: "kka", start: at(1, 16, 30), end: null, billable: true, device: "phone" },
+  { id: "l1", description: "", projectId: "kka", start: at(1, 13), end: at(1, 14, 10), billable: true, device: "laptop" },
+  { id: "l2", description: "", projectId: "kka", start: at(1, 13, 50), end: at(1, 14, 30), billable: true, device: "laptop" },
+  { id: "l3", description: "", projectId: "kka", start: at(1, 16, 30), end: null, billable: true, device: "phone" },
 ]
 
 export const projectOf = (id: string | null) => PROJECTS.find((p) => p.id === id) ?? null
@@ -112,3 +114,14 @@ export function amountOf(l: TimeLog, now: number) {
 }
 
 export const fmtMoney = (n: number) => `${n.toFixed(2)} USD`
+
+// $80 or $366.67, the way the review talks about money
+export const fmtUSD = (n: number) => {
+  const r = Math.round(n * 100) / 100
+  return `$${Number.isInteger(r) ? r : r.toFixed(2)}`
+}
+
+export const earnedOnDay = (logs: TimeLog[], day: number, now: number) =>
+  logs.filter((l) => dayOf(l.start) === day).reduce((s, l) => s + amountOf(l, now), 0)
+
+export const descOf = (l: { description: string }) => l.description || "No description"

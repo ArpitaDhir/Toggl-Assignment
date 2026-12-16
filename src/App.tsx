@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Toaster } from "sonner"
 
+import { DayBanner, ReviewPane } from "@/components/review-pane"
 import { Sidebar } from "@/components/sidebar"
 import { TimerBar } from "@/components/timer-bar"
 import { Toolbar, WeekCalendar, type ViewMode } from "@/components/week-calendar"
@@ -12,13 +13,17 @@ import { Reports } from "@/views/reports"
 
 function TimerPage() {
   const [mode, setMode] = React.useState<ViewMode>("calendar")
-  const [range, setRange] = React.useState<"Day" | "3 Days" | "Week">("3 Days")
+  const [range, setRange] = React.useState<"Day" | "3 Days" | "Week">("Day")
   return (
-    <>
-      <TimerBar />
-      <Toolbar mode={mode} setMode={setMode} range={range} setRange={setRange} />
-      {mode === "calendar" ? <WeekCalendar range={range} /> : <ListView />}
-    </>
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TimerBar />
+        <Toolbar mode={mode} setMode={setMode} range={range} setRange={setRange} />
+        <DayBanner />
+        {mode === "calendar" ? <WeekCalendar range={range} /> : <ListView />}
+      </div>
+      <ReviewPane />
+    </div>
   )
 }
 
@@ -52,7 +57,7 @@ export function App() {
     return (
       <div className="flex h-svh">
         <Web />
-        <iframe src="/phone" title="Phone" className="h-svh w-[460px] shrink-0 border-l bg-neutral-100" />
+        <iframe src="/phone?embed=1" title="Phone" className="h-svh w-[430px] shrink-0 border-l bg-neutral-100" />
         <Toaster theme="light" position="bottom-center" />
       </div>
     )

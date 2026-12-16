@@ -2,25 +2,32 @@
 // open in two tabs or side by side, stay in sync live.
 import * as React from "react"
 
-import { SEED_LOGS, SEED_PLANNED, START_NOW, type TimeBlock, type TimeLog } from "@/data"
+import { SEED_LOGS, SEED_PLANNED, START_NOW, at, type TimeBlock, type TimeLog } from "@/data"
+import { applyAll, applyFix, type Fix, type Problem } from "@/review"
 
-type State = {
+export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" }
+
+export type State = {
   logs: TimeLog[]
   planned: TimeBlock[]
   anchor: number // real Date.now() when the prototype clock read START_NOW
-  events: { id: string; text: string; at: number }[] // cross-device notices, e.g. "Stopped on web"
+  events: DeviceEvent[] // cross-device notices, e.g. "Timer stopped on web"
+  dismissed: string[] // problems the person said no to
+  locked: { day: number; at: number }[] // "Tuesday looks right"
+  held: TimeLog[] // older data from an offline phone, held because the day is locked
+  countdown: boolean // count down to the plan end, on by default after the fix
 }
 
-const KEY = "fix-yesterday-v1"
+const KEY = "fix-yesterday-v2"
 
 function seed(): State {
-  return { logs: SEED_LOGS, planned: SEED_PLANNED, anchor: Date.now(), events: [] }
+  return { logs: SEED_LOGS, planned: SEED_PLANNED, anchor: Date.now(), events: [], dismissed: [], locked: [], held: [], countdown: true }
 }
 
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as State
+    if (raw) return { ...seed(), ...(JSON.parse(raw) as State) }
   } catch {
     /* storage unavailable */
   }
@@ -69,19 +76,77 @@ export function useStore() {
 // Prototype clock in minutes: starts at Wed 09:00 and ticks in real time.
 export function useNow() {
   const s = useStore()
-  const [, tick] = React.useReducer((x: number) => x + 1, 0)
+  const [t, setT] = React.useState(() => Date.now())
   React.useEffect(() => {
-    const t = setInterval(tick, 1000)
-    return () => clearInterval(t)
+    const id = setInterval(() => setT(Date.now()), 1000)
+    return () => clearInterval(id)
   }, [])
-  return START_NOW + (Date.now() - s.anchor) / 60000
+  return START_NOW + (t - s.anchor) / 60000
 }
 
 export function nowValue() {
   return START_NOW + (Date.now() - state.anchor) / 60000
 }
 
+const ev = (text: string, to: DeviceEvent["to"], kind?: DeviceEvent["kind"]): DeviceEvent => ({ id: crypto.randomUUID(), text, at: Date.now(), to, kind })
+
+export function getState() {
+  return state
+}
+
 export const actions = {
+  fix(p: Problem, f: Fix) {
+    const before = { logs: state.logs, dismissed: state.dismissed }
+    setState((s) => {
+      const logs = applyFix(s.logs, p, f)
+      const stoppedRunning = p.kind === "runaway" && s.logs.find((l) => l.id === p.logId)?.end === null
+      return { ...s, logs, events: stoppedRunning ? [...s.events, ev("Timer stopped on web at 5:00 PM Tuesday", "phone", "stopped")] : s.events }
+    })
+    return before
+  },
+  dismiss(id: string) {
+    const before = { logs: state.logs, dismissed: state.dismissed }
+    setState((s) => ({ ...s, dismissed: [...s.dismissed, id] }))
+    return before
+  },
+  acceptAll(day: number, now: number) {
+    const before = { logs: state.logs, dismissed: state.dismissed }
+    setState((s) => {
+      const wasRunning = s.logs.some((l) => l.end === null)
+      const logs = applyAll(s.logs, s.planned, day, now, s.dismissed)
+      const nowRunning = logs.some((l) => l.end === null)
+      return { ...s, logs, events: wasRunning && !nowRunning ? [...s.events, ev("Timer stopped on web at 5:00 PM Tuesday", "phone", "stopped")] : s.events }
+    })
+    return before
+  },
+  restore(before: { logs: TimeLog[]; dismissed: string[] }) {
+    setState((s) => ({ ...s, ...before }))
+  },
+  lockDay(day: number, summary: string) {
+    setState((s) => ({ ...s, locked: [...s.locked.filter((x) => x.day !== day), { day, at: Date.now() }], events: [...s.events, ev(summary, "phone", "fixed")] }))
+  },
+  unlockDay(day: number) {
+    setState((s) => ({ ...s, locked: s.locked.filter((x) => x.day !== day) }))
+  },
+  // The phone was offline all night. It still thinks the timer is running, and syncs that now.
+  phoneWasOffline(now: number) {
+    setState((s) => {
+      const stale: TimeLog = { id: `offline-${Date.now()}`, description: "", projectId: "kka", start: at(1, 16, 30), end: Math.floor(now), billable: true, device: "phone" }
+      if (s.locked.some((x) => x.day === 1)) {
+        return { ...s, held: [stale], events: [...s.events, ev("Your phone had older data. We kept your fix.", "both", "held")] }
+      }
+      return { ...s, logs: [...s.logs, stale], events: [...s.events, ev("Your phone synced a timer that ran all night", "web")] }
+    })
+  },
+  resolveHeld(keep: boolean) {
+    setState((s) => ({ ...s, logs: keep ? [...s.logs, ...s.held] : s.logs, held: [] }))
+  },
+  setCountdown(on: boolean) {
+    setState((s) => ({ ...s, countdown: on }))
+  },
+  nudge() {
+    setState((s) => ({ ...s, events: [...s.events, ev("Still on KK? Your plan ended at 5:00 PM.", "phone", "nudge")] }))
+  },
   updateLog(id: string, patch: Partial<TimeLog>) {
     setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))
   },
@@ -92,7 +157,7 @@ export const actions = {
     setState((s) => ({
       ...s,
       logs: s.logs.map((l) => (l.id === id ? { ...l, end } : l)),
-      events: [...s.events, { id: crypto.randomUUID(), text: `Timer stopped on ${from}`, at: Date.now() }],
+      events: [...s.events, ev(`Timer stopped on ${from}`, from === "web" ? "phone" : "web", "stopped")],
     }))
   },
   deleteLog(id: string) {
