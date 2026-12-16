@@ -4,7 +4,7 @@ Owner Arpita Dhir · Status draft for review · 17 Dec 2026
 
 ## Summary
 
-A solo freelancer opens Toggl on day two and finds yesterday wrong. A forgotten phone timer, an overlap and an empty planned block turn about 4 planned hours into 18h 20m, or $366 at $20 an hour. Toggl barely flags any of it. This PRD adds a review that finds the problems, suggests fixes with their money effect, and keeps web and phone in step. The goal is a day they trust enough to bill from, fixed in under a minute, and a reason to come back.
+A solo freelancer opens Toggl on day two and finds yesterday wrong. The examples call yesterday Tuesday. A forgotten phone timer, an overlap and an empty planned block turn about 4 planned hours into 18h 20m, or $366 at $20 an hour. Toggl barely flags any of it. This PRD adds a review that finds the problems, suggests fixes with their money effect, and keeps web and phone in step. The goal is a day they trust enough to bill from, fixed in under a minute, and a reason to come back.
 
 ## Problem
 
@@ -70,9 +70,9 @@ Four changes, each tied to the brief.
 | Change | What it does | Brief |
 | --- | --- | --- |
 | 1. Same answer everywhere | The server holds the day's state. Web, phone, Reports, Invoices and Toggl AI read it | "Right on the phone too" |
-| 2. The fix stays fixed | "Tuesday looks right" locks the day. Older data from an offline phone is held and asked about | "Can trust the result" |
+| 2. The fix stays fixed | "Tuesday looks right" locks the day. When an offline phone comes back with older data, both devices show web and phone side by side and ask. Nothing changes until you pick | "Can trust the result" |
 | 3. Toggl finds it, you approve it | Rules find problems. Each fix is a dashed suggestion with its reason and money effect. ✓ ✕ and "Accept all" | "Fast" and "trust" |
-| 4. Stop it happening again | A timer started in a plan counts down to the plan end. At zero the server pushes Stop to the lock screen | "Want to come back" |
+| 4. Stop it happening again | A timer started in a plan counts down to the plan end. At zero, and when any timer passes 24 hours, the server pushes to the lock screen | "Want to come back" |
 
 ### Ship first
 
@@ -87,14 +87,16 @@ Four changes, each tied to the brief.
 9. **Why?** Toggl AI explains a flag, using the rule that found it.
 10. **"Tuesday looks right".** Locks the day. Undo reopens it.
 11. **Phone.** The timer stops within 5 seconds and the phone says what changed on web.
-12. **Groups.** A group with a problem shows a flag, and each log in it can be edited on its own.
+12. **Groups.** Groups stay, blank ones too. A group with a problem is flagged and says what's wrong. Its drawer lists each log with its own times, project picker and Edit. "Combine into one log" merges them, and time logged twice counts once.
 13. **Billable with no rate.** Turning $ on says "No rate yet. Pick a project".
+14. **Review on the phone.** The same problems, flagged on the rows. The phone can fix them, "Accept all", add a gap from the plan, and lock the day.
 
 ### Ship next
 
-1. Lock against a late phone sync, with "Your phone had older data. We kept your fix."
-2. Countdown to the plan end by default, with a server push at zero.
-3. Onboarding asks "Do you bill clients by the hour?" and the rate, sets up the client before tasks, and the phone skips onboarding when web did it.
+1. **Phone sync conflict.** An offline phone that comes back with older data never changes the day on its own. Web and phone both show "Your phone and web disagree", each version with its time and money, and "Keep web" or "Phone was right". On a locked day, web stays until you pick.
+2. **Countdown to the plan end by default.** At zero the server pushes "Time's up" with "Stop at" the plan end and "Keep going". Web shows the same, instead of minus time.
+3. **24-hour alert.** A timer that passes 24 hours gets a push with "Review it", which opens that log on the phone. Web flags it under the timer from 8 hours.
+4. Onboarding asks "Do you bill clients by the hour?" and the rate, sets up the client before tasks, and the phone skips onboarding when web did it.
 
 ## User stories and acceptance criteria
 
@@ -103,6 +105,7 @@ As a freelancer who bills by the hour, the morning after a messy day:
 **I can see yesterday needs a look**
 - [ ] A banner shows when any of the 5 problems is found
 - [ ] A group with a problem shows a flag, and I can edit each log in it
+- [ ] In a group, I can give each log its own project, or combine them, with overlaps counted once
 - [ ] The header shows logged, planned and earned, and warns past 24h
 - [ ] No banner on a good day
 
@@ -138,7 +141,14 @@ As a freelancer who bills by the hour, the morning after a messy day:
 - [ ] The phone timer stops within 5 seconds (2 to 3 today)
 - [ ] Web and phone show the same day total
 - [ ] It shows what changed on web
-- [ ] An offline phone never syncs an overlap onto a locked day
+- [ ] An offline phone never changes a day on its own. Both devices show what each has and ask
+- [ ] I can finish the review on the phone
+
+**I hear about a timer with the app closed**
+- [ ] At countdown zero, the lock screen shows "Time's up" with Stop at the plan end
+- [ ] Past 24 hours, the lock screen shows the timer with "Review it"
+- [ ] Alerts are push notifications from the server, not in-app toasts
+- [ ] Each alert is sent once
 
 **I can give a log its project**
 - [ ] Logs with no project, or billable with no rate, show in the review
@@ -160,7 +170,10 @@ As a freelancer who bills by the hour, the morning after a messy day:
 | No plan for that time | Nothing to suggest from. Ask |
 | Overlap across two clients | Billing both is fine. Flag only |
 | They open the phone first | Same problems there |
-| Edited on two devices at once | The locked fix wins. Ask about the other |
+| Edited on two devices at once | Show both versions on both devices and ask. A locked day keeps web until they pick |
+| Accidental quick taps on the phone | Grouped and flagged. Give each a project, or combine them |
+| Combining logs that overlap | The overlap counts once, and the drawer says so |
+| Notifications are off | The alert still shows on web. Email is the fallback |
 | The day is already invoiced | Don't change it quietly. Show the problem and the invoice |
 | More than one bad day | Newest first |
 | Rounding is on | Use the same rounding as Reports |
@@ -175,7 +188,9 @@ As a freelancer who bills by the hour, the morning after a messy day:
 | Same-client overlap | Flagged. The 20 min counts once |
 | Forgotten timer end | 17:00 drawn by default. Last activity as the other option. Type any time |
 | No project | Suggest the project from the plan. Create one in the pane if none |
-| Grouping | Groups stay. Flag problems. Edit each log on its own |
+| Grouping | Groups stay, blank ones too. Flag problems. Edit, split by project or combine in the drawer |
+| Phone sync conflict | Hold the phone's version and ask on both devices. Never merge silently |
+| Alerts on the phone | Push notifications from the server, not toasts. Countdown end and 24 hours |
 | Countdown | Build Change 4 on it. The server sends the alert at zero |
 | Onboarding | Ship next |
 

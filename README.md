@@ -38,7 +38,8 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 7. **The phone agrees.** The timer stops and the phone shows what changed on web.
 8. **Reasons to come back.** The day is ready to bill, and next time the phone nudges at the plan end.
 9. **It works like Toggl.** Start and stop a timer, count up or down, click the time to edit start and stop with their dates, click the calendar to add a log, pick a project, mark billable, and see it all in Reports. Anything you break gets caught by the review too.
-10. **Alerts Toggl doesn't have.** A countdown that runs out says "Time's up" on web and on the phone's lock screen, instead of going into minus time. A timer running over 8 hours, or 24, gets flagged under the timer.
+10. **Alerts Toggl doesn't have.** A countdown that runs out says "Time's up" on web and on the phone's lock screen, instead of going into minus time. A timer running over 8 hours gets flagged under the timer, and past 24 hours the phone gets a push. Lock the mobile prototype to see the pushes arrive like on a real phone.
+11. **One answer when devices disagree.** An offline phone that comes back with an old timer never changes the day. Both devices show both versions and ask.
 
 ## Try it
 
@@ -47,7 +48,7 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 3. Open the review. Tap each card to see the problem on the calendar.
 4. Fix each one with ✓, or tap "Accept all".
 5. Tap "[Yesterday] looks right". Watch the phone.
-6. Lock yesterday and **Test scenarios** open: quick blank taps, the phone coming back online with an old timer, a countdown running out, a timer passing 24 hours. They also open from the dark bar at the bottom.
+6. Lock yesterday and **Test scenarios** open. On web: quick blank taps, the phone coming back online with an old timer, a 30-second countdown, a timer passing 24 hours. The mobile prototype has its own list, starting with locking the phone. They also open from the dark bar at the bottom.
 7. On the phone, logs with the same description and project group into one row, like Toggl. A row with a problem is flagged. Tap it to fix it, give each log its own project, or combine them.
 8. Reset in the bottom bar starts again. The bar also switches between the web and mobile prototypes, and shows the time. The prototype runs on your real clock: yesterday is always the brief's day, and the forgotten timer started at 4:30 PM yesterday.
 
