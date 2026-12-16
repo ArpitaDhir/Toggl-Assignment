@@ -1,10 +1,10 @@
 import * as React from "react"
-import { AlertTriangle, BarChart3, Briefcase, Calendar, Check, ChevronDown, ChevronRight, Clock, DollarSign, EyeOff, Folder, ListChecks, Lock, Play, Plus, Settings, Sparkles, Square, X } from "lucide-react"
+import { AlertTriangle, CircleCheck, BarChart3, Briefcase, Calendar, Check, ChevronDown, ChevronRight, Clock, DollarSign, EyeOff, Folder, ListChecks, Play, Plus, Settings, Sparkles, Square, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { fixedText, useReview } from "@/components/review-pane"
 import { SyncConflictCard } from "@/components/sync-conflict"
-import { defaultFix, effectOf, signed, titleOf, type Problem } from "@/review"
+import { defaultFix, effectOf, isShortBlank, signed, titleOf, type Problem } from "@/review"
 
 import { DAYS, PROJECTS, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
 import { actions, coveredMinutes, nowValue, useNow, useStore, type DeviceEvent } from "@/store"
@@ -58,8 +58,8 @@ function useDeviceEvents(onEvent: (text: string, kind: string | undefined, id: s
   const seen = React.useRef<Set<string> | null>(null)
   React.useEffect(() => {
     if (!seen.current) {
-      seen.current = new Set(events.map((e) => e.id))
-      return
+      // Anything from the last few seconds still counts as new, so a push sent while this screen was loading isn't lost
+      seen.current = new Set(events.filter((e) => Date.now() - e.at > 6000).map((e) => e.id))
     }
     for (const e of events) {
       if (seen.current.has(e.id)) continue
@@ -166,7 +166,7 @@ export function PhoneApp() {
                 <span>{g.label}</span>
                 {r.locked && (
                   <span className="flex items-center gap-1 rounded-full bg-[var(--tg-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tg-success-fg)]">
-                    <Lock className="size-3" /> Locked
+                    <CircleCheck className="size-3.5" aria-hidden /> Confirmed
                   </span>
                 )}
                 <span className="ml-auto tabular-nums">{fmtDuration(loggedOnDay(logs, g.day, now))}</span>
@@ -234,12 +234,12 @@ export function PhoneApp() {
                 <button
                   onClick={() => {
                     actions.lockDay(g.day, `Yesterday fixed on phone. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
-                    toast(`Yesterday locked. ${fmtDuration(r.logged)}, ${fmtUSD(r.earned)}, ready to bill.`, { action: { label: "Undo", onClick: () => actions.unlockDay(g.day) } })
+                    toast(`Yesterday confirmed. ${fmtDuration(r.logged)}, ${fmtUSD(r.earned)}, ready to bill.`, { action: { label: "Undo", onClick: () => actions.unlockDay(g.day) } })
                     openScenariosSoon()
                   }}
                   className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-success-bg)] py-3 text-sm font-semibold text-[var(--tg-success-fg)]"
                 >
-                  <Lock className="size-4" /> {DAYS[g.day].long} looks right
+                  <Check className="size-4" aria-hidden /> {DAYS[g.day].long} looks right
                 </button>
               )}
             </div>
@@ -297,8 +297,8 @@ export function PhoneApp() {
       {sheet && <LogsSheet ids={sheet} onEdit={setEditing} onClose={() => setSheet(null)} />}
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
       {bannerEvent && !phoneLocked && (
-        <div className="absolute inset-x-2 top-12 z-40">
-          <Notification e={bannerEvent} onDone={() => done(bannerEvent.id)} onOpen={() => open(bannerEvent)} />
+        <div className="absolute inset-x-2 top-1 z-40 animate-in duration-300 fade-in slide-in-from-top-4">
+          <Banner e={bannerEvent} onOpen={() => open(bannerEvent)} />
         </div>
       )}
       {phoneLocked && <LockScreen notes={notes} onDone={done} onOpen={open} />}
@@ -347,7 +347,26 @@ function noteOf(e: DeviceEvent) {
   }
 }
 
-// A push notification, the same on the lock screen and as a banner
+// A banner over the open app, sized like iOS: app icon, title, two lines at most. Tap to open.
+function Banner({ e, onOpen }: { e: DeviceEvent; onOpen: () => void }) {
+  const n = noteOf(e)
+  return (
+    <button role="status" onClick={onOpen} className="flex w-full items-start gap-2.5 rounded-[22px] bg-white/85 px-3 py-2.5 text-left text-[var(--tg-ink)] shadow-[0_8px_24px_rgba(0,0,0,0.14)] ring-1 ring-black/5 backdrop-blur-xl">
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[9px] bg-[var(--tg-accent)] text-sm font-bold text-white" aria-hidden>
+        T
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate text-[15px] leading-5 font-semibold">{n.title}</span>
+          <span className="shrink-0 text-[13px] text-[var(--tg-text-2)]">{fmtAgo(e.at)}</span>
+        </span>
+        {n.body && <span className="line-clamp-2 block text-[14px] leading-[18px]">{n.body}</span>}
+      </span>
+    </button>
+  )
+}
+
+// A notification on the lock screen: the same layout, with its actions shown
 function Notification({ e, onDone, onOpen }: { e: DeviceEvent; onDone: () => void; onOpen: () => void }) {
   const { logs } = useStore()
   const log = e.logId ? logs.find((l) => l.id === e.logId) : undefined
@@ -355,33 +374,37 @@ function Notification({ e, onDone, onOpen }: { e: DeviceEvent; onDone: () => voi
   const stillRunning = log?.end === null
   const stopAt = e.kind === "nudge" && stillRunning && log?.limit != null ? log.limit : null
   return (
-    <div role="alert" className="rounded-3xl bg-white/90 p-4 text-[var(--tg-ink)] shadow-xl backdrop-blur">
-      <button onClick={onOpen} className="block w-full text-left">
-        <span className="flex items-center gap-2 text-xs text-[var(--tg-text-2)]">
-          <span className="grid size-5 place-items-center rounded-md bg-[var(--tg-accent)] text-[11px] font-bold text-white">T</span>
-          TOGGL TRACK <span className="ml-auto">{fmtAgo(e.at)}</span>
+    <div role="alert" className="rounded-[22px] bg-white/85 px-3 py-2.5 text-[var(--tg-ink)] shadow-xl backdrop-blur-xl">
+      <button onClick={onOpen} className="flex w-full items-start gap-2.5 text-left">
+        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[9px] bg-[var(--tg-accent)] text-sm font-bold text-white" aria-hidden>
+          T
         </span>
-        <span className="mt-1.5 block font-semibold">{n.title}</span>
-        {n.body && <span className="block text-sm">{n.body}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-[15px] leading-5 font-semibold">{n.title}</span>
+            <span className="shrink-0 text-[13px] text-[var(--tg-text-2)]">{fmtAgo(e.at)}</span>
+          </span>
+          {n.body && <span className="line-clamp-2 block text-[14px] leading-[18px]">{n.body}</span>}
+        </span>
       </button>
       {(stopAt !== null || (e.kind === "long" && stillRunning)) && (
-        <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-semibold">
+        <div className="mt-2.5 grid grid-cols-2 gap-2 text-sm font-semibold">
           {stopAt !== null ? (
             <button
               onClick={() => {
                 actions.stopTimer(log!.id, stopAt, "phone")
                 onDone()
               }}
-              className="rounded-xl bg-[var(--tg-stop-ink)] py-2.5 text-white"
+              className="min-h-10 rounded-xl bg-[var(--tg-stop-ink)] text-white"
             >
               Stop at {fmtClock(stopAt)}
             </button>
           ) : (
-            <button onClick={onOpen} className="rounded-xl bg-[var(--tg-accent)] py-2.5 text-white">
+            <button onClick={onOpen} className="min-h-10 rounded-xl bg-[var(--tg-accent)] text-white">
               Review it
             </button>
           )}
-          <button onClick={onDone} className="rounded-xl bg-black/[0.06] py-2.5">
+          <button onClick={onDone} className="min-h-10 rounded-xl bg-black/[0.06]">
             Keep going
           </button>
         </div>
@@ -472,6 +495,7 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
   const running = log.end === null
   const total = logs.reduce((t, l) => t + endOf(l, now) - l.start, 0)
   const words = [...new Set(flags.map(flagWord))]
+  const tidy = !flags.length && logs.every((l) => isShortBlank(l, now))
   return (
     <button onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left">
       {logs.length > 1 && (
@@ -485,6 +509,7 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
           <Folder className="size-3.5 fill-current" /> {p?.name ?? <span className="text-muted-foreground">No project</span>}
           {p && <span className="text-muted-foreground"> · {clientOf(p)?.name}</span>}
         </p>
+        {tidy && <p className="mt-1 text-xs text-[var(--tg-text-2)]">Short, probably accidental · tap to tidy</p>}
         {words.length > 0 && (
           <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--tg-warn-fg)]">
             <AlertTriangle className="size-3" aria-hidden /> {words.join(" · ")}
@@ -538,6 +563,33 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
           </button>
         </div>
 
+        {items.every((l) => isShortBlank(l, now)) && (
+          <div className="mx-4 mt-3 rounded-2xl bg-white px-4 py-3 text-sm">
+            <p className="font-semibold">Probably accidental taps</p>
+            <p className="text-xs text-[var(--tg-text-2)]">Short, with no description or project. They don't change your bill.</p>
+            <div className="mt-2 flex gap-2">
+              <button
+                onClick={() => {
+                  const before = actions.tidyShort(items.map((l) => l.id), false)
+                  toast(`Deleted ${items.length} short ${items.length === 1 ? "log" : "logs"}.`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+                  onClose()
+                }}
+                className="min-h-11 rounded-full bg-[var(--tg-accent)] px-4 text-sm font-semibold text-white"
+              >
+                Delete {items.length === 1 ? "it" : `all ${items.length}`}
+              </button>
+              <button
+                onClick={() => {
+                  actions.tidyShort(items.map((l) => l.id), true)
+                  onClose()
+                }}
+                className="min-h-11 rounded-full px-4 text-sm font-medium text-[var(--tg-text-2)]"
+              >
+                Keep
+              </button>
+            </div>
+          </div>
+        )}
         {problems.length > 0 && (
           <div className="mt-3 space-y-2 px-4">
             <p className="px-1 text-[11px] font-semibold tracking-[0.32px] text-[var(--tg-warn-fg)] uppercase">To review</p>

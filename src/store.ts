@@ -219,6 +219,13 @@ export const actions = {
       return l
     })
     setState((s) => ({ ...s, logs: [...s.logs, ...made] }))
+    return made
+  },
+  // Tidy up short blank logs: delete them, or keep them and stop showing them as tidy-up
+  tidyShort(ids: string[], keep: boolean) {
+    const before = { logs: state.logs, dismissed: state.dismissed }
+    setState((s) => (keep ? { ...s, dismissed: [...s.dismissed, ...ids.map((id) => `short:${id}`)] } : { ...s, logs: s.logs.filter((l) => !ids.includes(l.id)) }))
+    return before
   },
   // Merge logs into one. Time covered twice counts once.
   combineLogs(ids: string[]) {
@@ -303,7 +310,7 @@ export const actions = {
       const n = Math.floor(nowValue())
       actions.acceptAll(1, n)
       actions.lockDay(1, `Yesterday fixed on web. ${fmtDuration(loggedOnDay(state.logs, 1, n))} for KK, ${fmtUSD(earnedOnDay(state.logs, 1, n))}.`)
-    }, 800)
+    }, 1500)
   },
   testCountdown(device: "laptop" | "phone") {
     const n = nowValue()

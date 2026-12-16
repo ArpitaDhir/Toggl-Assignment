@@ -1,5 +1,5 @@
 import * as React from "react"
-import { AlertTriangle, CalendarDays, CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, DollarSign, LayoutGrid, List, Lock, Minus, PanelRight, Plus, Settings, Smartphone, X } from "lucide-react"
+import { AlertTriangle, CalendarDays, CircleCheck, CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, DollarSign, LayoutGrid, List, Minus, PanelRight, Plus, Settings, Smartphone, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogPopover } from "@/components/log-popover"
@@ -101,6 +101,50 @@ export function Toolbar({ mode, setMode, range, setRange }: { mode: ViewMode; se
         <PaneToggle />
       </div>
     </div>
+  )
+}
+
+// Once a day is confirmed, this green chip is all that's left of the review. Click it to reopen the day.
+function ConfirmedChip({ day }: { day: number }) {
+  const [open, setOpen] = React.useState(false)
+  const ref = React.useRef<HTMLSpanElement>(null)
+  React.useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+    document.addEventListener("mousedown", away)
+    document.addEventListener("keydown", esc)
+    return () => {
+      document.removeEventListener("mousedown", away)
+      document.removeEventListener("keydown", esc)
+    }
+  }, [open])
+  return (
+    <span ref={ref} className="relative ml-auto">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={`${DAYS[day].long} confirmed, ready to bill`}
+        className="flex items-center gap-1 rounded-md bg-[var(--tg-success-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--tg-success-fg)]"
+      >
+        <CircleCheck className="size-3.5" aria-hidden /> Confirmed
+      </button>
+      {open && (
+        <span className="absolute top-full right-0 z-30 mt-1 block w-52 rounded-lg border bg-popover p-3 text-xs shadow-md">
+          <span className="block font-semibold">Ready to bill</span>
+          <span className="block text-muted-foreground">Web and phone show the same. Editing it reopens it.</span>
+          <button
+            onClick={() => {
+              actions.unlockDay(day)
+              setOpen(false)
+            }}
+            className="mt-2 min-h-8 w-full rounded-md border font-medium"
+          >
+            Reopen {DAYS[day].long}
+          </button>
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -223,11 +267,7 @@ export function WeekCalendar({ range }: { range: Range }) {
                   <AlertTriangle className="size-3" /> {rv?.problems.length} to review
                 </button>
               )}
-              {locked && (
-                <span className="ml-auto flex items-center gap-1 rounded-md bg-[var(--tg-success-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--tg-success-fg)]">
-                  <Lock className="size-3" /> Locked
-                </span>
-              )}
+              {locked && <ConfirmedChip day={i} />}
             </div>
           )
         })}

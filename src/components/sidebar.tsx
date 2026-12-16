@@ -13,6 +13,7 @@ import {
   Receipt,
   Settings,
   Sparkles,
+  Play,
   Square,
   Star,
   Umbrella,
@@ -22,7 +23,8 @@ import {
 
 import { fmtTimer } from "@/data"
 import { navigate, usePath } from "@/router"
-import { useNow, useStore } from "@/store"
+import { actions, nowValue, useNow, useStore } from "@/store"
+import { stopWithToast } from "@/lib/stop"
 import { setUI, useRail } from "@/ui"
 import { cn } from "@/lib/utils"
 
@@ -90,20 +92,25 @@ export function Sidebar() {
         {!rail && <kbd className="ml-auto rounded bg-black/5 px-1.5 text-[11px] text-[var(--tg-text-2)]">⌘K</kbd>}
       </button>
 
-      <button
-        onClick={() => navigate("/timer")}
-        aria-current={onTimer ? "page" : undefined}
-        title={rail ? "Timer" : undefined}
-        className={cn("mb-2 flex items-center gap-2 rounded-lg py-2", rail ? "w-12 flex-col justify-center px-0 text-[11px]" : "w-full px-2.5", onTimer && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]")}
-      >
-        <Clock className="size-4 shrink-0" />
-        <span className={cn("font-medium tabular-nums", rail && running && "text-[11px]")}>{running ? fmtTimer(now - running.start) : rail ? "" : "Timer"}</span>
-        {running && !rail && (
-          <span className="ml-auto grid size-6 place-items-center rounded-full bg-[var(--tg-stop)] text-white" aria-hidden>
-            <Square className="size-2.5 fill-current" />
-          </span>
-        )}
-      </button>
+      {/* The timer row: the label goes to the timer page, the round button starts or stops, like Toggl */}
+      <div className={cn("mb-2 flex items-center rounded-lg", rail ? "w-12 flex-col gap-1 py-1" : "w-full gap-1 pr-1.5", onTimer && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]")}>
+        <button
+          onClick={() => navigate("/timer")}
+          aria-current={onTimer ? "page" : undefined}
+          title={rail ? "Timer" : undefined}
+          className={cn("flex min-w-0 items-center gap-2 rounded-lg py-2", rail ? "flex-col justify-center px-0 text-[11px]" : "flex-1 px-2.5")}
+        >
+          <Clock className="size-4 shrink-0" aria-hidden />
+          <span className="font-medium tabular-nums">{running ? fmtTimer(now - running.start) : rail ? "" : "Timer"}</span>
+        </button>
+        <button
+          onClick={() => (running ? stopWithToast(running.id, nowValue()) : actions.startTimer({ description: "", projectId: null, billable: false }, nowValue()))}
+          aria-label={running ? "Stop timer" : "Start timer"}
+          className={cn("grid size-7 shrink-0 place-items-center rounded-full text-white", running ? "bg-[var(--tg-stop)]" : "bg-[var(--tg-accent)]")}
+        >
+          {running ? <Square className="size-2.5 fill-current" aria-hidden /> : <Play className="size-3 fill-current" aria-hidden />}
+        </button>
+      </div>
 
       <div className={cn("min-h-0 flex-1 overflow-y-auto", rail && "w-full")}>
         {groups.map((g) => (

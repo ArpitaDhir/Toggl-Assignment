@@ -4,7 +4,7 @@ import { DAYS, dayOf, fmtClock } from "@/data"
 import { useDialogFocus } from "@/lib/use-dialog-focus"
 import { navigate } from "@/router"
 import { actions, nowValue, useNow, useStore } from "@/store"
-import { setUI, useUI } from "@/ui"
+import { focusOn, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
 type Where = "web" | "mobile" | "both"
@@ -13,7 +13,17 @@ type Where = "web" | "mobile" | "both"
 type Test = { title: string; line: string; on: ("web" | "phone")[]; run: (where: Where) => void }
 
 const TESTS: Test[] = [
-  { title: "Accidental taps", line: "3 tiny logs, no project", on: ["web", "phone"], run: () => actions.addBlankLogs(nowValue()) },
+  {
+    title: "Accidental taps",
+    line: "3 tiny logs, no project",
+    on: ["web", "phone"],
+    run: () => {
+      const made = actions.addBlankLogs(nowValue())
+      // Put them where you're looking: open the pane and scroll the calendar to them
+      setUI({ paneOpen: true })
+      if (made.length) focusOn(`short:${made[0].id}`, made[0].start, made[made.length - 1].end as number)
+    },
+  },
   { title: "Phone was offline", line: "It comes back with an old timer", on: ["web", "phone"], run: () => actions.testOffline() },
   { title: "Countdown runs out", line: "30 seconds, then an alert", on: ["web", "phone"], run: (w) => actions.testCountdown(w === "mobile" ? "phone" : "laptop") },
   {
@@ -25,8 +35,7 @@ const TESTS: Test[] = [
       if (w === "mobile") actions.lockPhone(true)
     },
   },
-  { title: "Edit a locked day", line: "Adds an overlap after locking", on: ["web"], run: () => actions.testLockedEdit() },
-  { title: "Fixed while the phone is locked", line: "Web fixes it, the phone gets a push", on: ["phone"], run: () => actions.testWebFix() },
+  { title: "Push to a locked phone", line: "Locks the phone, then web fixes yesterday", on: ["phone"], run: () => actions.testWebFix() },
 ]
 
 // A test that shows on one device only, opened from the other, switches to side by side

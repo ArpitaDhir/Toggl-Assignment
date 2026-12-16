@@ -85,7 +85,7 @@ Four changes, each tied to the brief.
 7. **No project.** Suggest the project from the plan, its client and rate come with it. Or create one in the pane.
 8. **Accept all.** Uses 17:00 for the timer. Shows "18h 20m becomes 4h, $80" before the tap.
 9. **Why?** Toggl AI explains a flag, using the rule that found it.
-10. **"Tuesday looks right".** Locks the day. The card folds into a Locked chip in the header line. Undo or Reopen opens it again.
+10. **"Tuesday looks right".** Confirms the day. The review leaves the side pane, and a green Confirmed chip stays on the calendar day. Clicking it shows "Ready to bill" and Reopen. Editing the day reopens it too.
 11. **Phone.** The timer stops within 5 seconds and the phone says what changed on web.
 12. **Groups.** Groups stay, blank ones too. A group with a problem is flagged and says what's wrong. Its drawer lists each log with its own times, project picker and Edit. "Combine into one log" merges them, and time logged twice counts once.
 13. **Billable with no rate.** Turning $ on says "No rate yet. Pick a project".
@@ -172,7 +172,7 @@ As a freelancer who bills by the hour, the morning after a messy day:
 | Overlap across two clients | Billing both is fine. Flag only |
 | They open the phone first | Same problems there |
 | Edited on two devices at once | Show both versions on both devices and ask. A locked day keeps web until they pick |
-| Accidental quick taps on the phone | Grouped and flagged. Give each a project, or combine them |
+| Accidental quick taps | A log under 5 minutes with no description, project or billable is housekeeping, not a problem. It shows grey under Tidy up, with Delete or Keep. It never adds to the review count |
 | Combining logs that overlap | The overlap counts once, and the drawer says so |
 | They change a day after locking it | The day reopens by itself and Toggl checks it again. A lock never hides a new problem |
 | Notifications are off | The alert still shows on web. Email is the fallback |

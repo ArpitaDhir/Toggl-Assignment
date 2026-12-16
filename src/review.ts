@@ -57,9 +57,10 @@ export function findProblems(logs: TimeLog[], planned: TimeBlock[], day: number,
     if (block.end > cursor + 14) out.push(gapOf(cursor, block.end, block.projectId))
   }
 
-  // 4. A log with no project, or billable with no rate
+  // 4. A log with no project, or billable with no rate. A short, blank, unbilled log is housekeeping, not a problem.
   for (const l of dayLogs) {
     const p = projectOf(l.projectId)
+    if (isShortBlank(l, now)) continue
     if (!p || (l.billable && !p.rate)) out.push({ kind: "noProject", id: `noProject:${l.id}`, logId: l.id, start: l.start, end: endOf(l, now) })
   }
 
@@ -68,6 +69,16 @@ export function findProblems(logs: TimeLog[], planned: TimeBlock[], day: number,
   if (total > DAY) out.push({ kind: "over24", id: `over24:${day}`, day, minutes: total })
 
   return out.filter((p) => !dismissed.includes(p.id))
+}
+
+// A likely accidental tap: under 5 minutes, no description, no project, not billable, already stopped.
+// It costs nothing on a bill, so it's never amber. It shows grey with Delete or Keep.
+export const SHORT_BLANK_MIN = 5
+export function isShortBlank(l: TimeLog, now: number) {
+  return l.end !== null && endOf(l, now) - l.start < SHORT_BLANK_MIN && !l.description && !l.projectId && !l.billable
+}
+export function shortBlanks(logs: TimeLog[], day: number, now: number, dismissed: string[]) {
+  return logs.filter((l) => dayOf(l.start) === day && isShortBlank(l, now) && !dismissed.includes(`short:${l.id}`))
 }
 
 function gapOf(start: number, end: number, projectId: string | null): Problem {

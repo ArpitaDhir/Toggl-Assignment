@@ -101,7 +101,7 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 - A row with a problem gets a short amber line saying what's wrong, "Overlap". No extra outline.
 - Tapping a flagged row opens a bottom drawer. The fix is at the top. Below, each log with its times, a project picker and Edit, then "Combine into one log".
 - Running timer sits in a bottom bar with a round stop button.
-- Alerts arrive as push notifications, on the lock screen or as a banner at the top. In-app actions use toasts with Undo, at the bottom.
+- Alerts arrive as push notifications, on the lock screen or as a banner at the top. The banner is sized like iOS: a 36px app icon, a 15px title, two lines of body at most, 22px corners, just under the status bar. Tap to open. Actions show only on the lock screen. In-app actions use toasts with Undo, at the bottom.
 - The lock screen shows the running timer as Toggl's live activity does today: the time in light purple, the description, the project, and a round stop button. A countdown shows the time left, and turns red past zero.
 - Tab bar: Timer, Calendar, Tasks, Reports, Toggl AI.
 
@@ -125,7 +125,9 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 | "Yesterday needs a look" banner | Shows logged vs planned and the money, with a Review button | Warning tint, 14px text, accent button |
 | Problem card | One problem, its reason, its money effect, its options, ✓ and ✕ | White card, 8px radius, stroke primary |
 | "Why?" answer | Toggl AI explains the rule that found the problem | Accent sparkle icon, secondary text |
-| "Tuesday looks right" | Locks the day so a late sync can't undo it. The button shows a check, turns into "Locked", then the card folds away into a Locked chip in the header line next to logged, planned and earned | Accent button, then success tint |
+| "Tuesday looks right" | Confirms the day so a late sync can't undo it. The button shows a check and turns into "Confirmed". Then the review leaves the side pane, and a green Confirmed chip stays on the calendar day, with Reopen behind it | Accent button, then success tint |
+| Side pane sections | Review, Tidy up, Goals and Tasks share one header pattern: an icon or nothing, a 14px semibold title, a chevron on the right, one muted line under it. Close sits at the top of the pane, not inside a section | Toggl's Goals header |
+| Tidy up | Short blank logs, in grey, with Show, Delete and Keep. Housekeeping never uses amber | Neutral text and borders |
 | Phone fixed banner | "Yesterday fixed on web. 4h for KK" | Success tint card |
 | Sync conflict card | "Your phone and web disagree". Web and phone rows with time and money, "Keep web" and "Phone was right". Same card on both devices | Warning stroke `#F3C26A` on `#FFFAF0`, white comparison table |
 | Flagged row and drawer | Amber ring on a phone row, and a bottom sheet with the fix and each log | 16px radius cards, warning stroke, 44px controls |

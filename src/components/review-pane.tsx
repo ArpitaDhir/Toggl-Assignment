@@ -1,9 +1,9 @@
 import * as React from "react"
-import { AlertTriangle, Briefcase, Check, ChevronDown, Clock, Copy, Lock, MoreHorizontal, Plus, Sparkles, Undo2, UserRound, X } from "lucide-react"
+import { AlertTriangle, Briefcase, Check, ChevronDown, CircleCheck, Clock, Copy, MoreHorizontal, Plus, Sparkles, Undo2, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { DAYS, TODAY, YESTERDAY, at, dayOf, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
-import { applyAll, defaultFix, effectOf, findProblems, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
+import { applyAll, defaultFix, effectOf, findProblems, shortBlanks, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
 import { actions, lockOf, useNow, useStore } from "@/store"
 import { SyncConflictCard } from "@/components/sync-conflict"
 import { RunAlert } from "@/components/run-alert"
@@ -83,12 +83,18 @@ export function DayBanner() {
 export function SidePane() {
   const ui = useUI()
   const today = useReview(TODAY)
+  const yesterday = useReview(YESTERDAY)
   const s = useStore()
   if (!ui.paneOpen) return null
   return (
     <aside aria-label="Side pane" style={{ width: paneWidth(ui.webWidth) }} className="flex shrink-0 flex-col border-l bg-background">
+      <div className="flex h-11 shrink-0 items-center justify-end px-3">
+        <button aria-label="Close side pane" onClick={() => setUI({ paneOpen: false })} className="grid size-8 place-items-center rounded-lg text-[var(--tg-text-2)] hover:bg-muted">
+          <X className="size-4" />
+        </button>
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="px-5 pt-4 empty:hidden">
+        <div className="px-5 pb-4 empty:hidden">
           <RunAlert inPane />
         </div>
         {s.held.length > 0 && (
@@ -96,8 +102,9 @@ export function SidePane() {
             <SyncConflictCard />
           </div>
         )}
-        <DayReview day={YESTERDAY} />
+        {(!yesterday.locked || yesterday.changedAfterLock) && <DayReview day={YESTERDAY} />}
         {today.problems.length > 0 && <DayReview day={TODAY} />}
+        <TidyUp />
         <GoalsAndTasks />
       </div>
     </aside>
@@ -109,31 +116,15 @@ function DayReview({ day }: { day: number }) {
   const [open, setOpen] = React.useState(true)
   return (
     <section aria-label={`Review ${dayName(day)}`} className="border-b">
-      <div className="flex items-start gap-2 px-5 pt-4 pb-3">
-        <button onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">
-            <Sparkles className="size-3.5 text-[var(--tg-accent)]" /> Toggl AI checked {day === TODAY ? "today" : "yesterday"}
-            <ChevronDown className={cn("size-3.5 transition-transform", !open && "-rotate-90")} />
-          </p>
-          <h2 className="mt-1 text-lg font-semibold">
-            {dayName(day)}, {DAYS[day].month} {DAYS[day].date}
-          </h2>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
-            <span>
-              {fmtDuration(r.logged)} logged · {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned
-            </span>
-            {r.locked && (
-              <span className="flex animate-in items-center gap-1 rounded-full bg-[var(--tg-success-bg)] px-2 py-0.5 font-semibold text-[var(--tg-success-fg)] duration-500 fade-in zoom-in-95">
-                <Lock className="size-3" aria-hidden /> Locked
-              </span>
-            )}
-          </p>
+      <div className="px-5 pt-4 pb-3 text-sm">
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 text-left">
+          <Sparkles className="size-4 shrink-0 text-[var(--tg-accent)]" aria-hidden />
+          <h3 className="font-semibold">{day === TODAY ? "Today's review" : "Yesterday's review"}</h3>
+          <ChevronDown className={cn("ml-auto size-4 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
         </button>
-        {day === YESTERDAY && (
-          <button aria-label="Close side pane" onClick={() => setUI({ paneOpen: false })} className="grid size-8 place-items-center rounded-lg hover:bg-muted">
-            <X className="size-4" />
-          </button>
-        )}
+        <p className="mt-0.5 pl-6 text-xs text-muted-foreground tabular-nums">
+          {dayName(day)}, {DAYS[day].month} {DAYS[day].date} · {fmtDuration(r.logged)} logged · {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned
+        </p>
       </div>
 
       {open && (
@@ -142,7 +133,7 @@ function DayReview({ day }: { day: number }) {
             <p role="status" className="flex items-start gap-2 rounded-lg border border-[var(--tg-warn-stroke)] bg-[var(--tg-warn-soft)] px-3 py-2.5 text-xs text-[var(--tg-warn-fg)]">
               <Undo2 className="mt-0.5 size-3.5 shrink-0" />
               <span>
-                <span className="font-semibold">{dayName(day)} changed after you locked it.</span> It's open again, so Toggl checked it again.
+                <span className="font-semibold">{dayName(day)} changed after you confirmed it.</span> It's open again, so Toggl checked it again.
               </span>
             </p>
           )}
@@ -369,7 +360,7 @@ function AllClear({ day }: { day: number }) {
     // Show it lock, then let the card fold into the header line
     setTimeout(() => {
       actions.lockDay(day, `Yesterday fixed on web. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
-      toast(`${dayName(day)} locked. ${fmtDuration(r.logged)}, ${fmtUSD(r.earned)}, ready to bill.`, { action: { label: "Undo", onClick: () => actions.unlockDay(day) } })
+      toast(`${dayName(day)} confirmed. ${fmtDuration(r.logged)}, ${fmtUSD(r.earned)}, ready to bill.`, { action: { label: "Undo", onClick: () => actions.unlockDay(day) } })
       if (day === YESTERDAY) openScenariosSoon()
     }, 900)
   }
@@ -388,7 +379,7 @@ function AllClear({ day }: { day: number }) {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-xs text-muted-foreground">Locking it keeps the fix. If your phone syncs older data later, Toggl asks first.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Confirming keeps the fix. If your phone syncs older data later, Toggl asks first.</p>
       <button
         onClick={lock}
         disabled={locking}
@@ -397,8 +388,8 @@ function AllClear({ day }: { day: number }) {
           locking ? "bg-[var(--tg-success-bg)] text-[var(--tg-success-fg)]" : "bg-[var(--tg-accent)] text-white hover:bg-[var(--tg-accent-120)]"
         )}
       >
-        {locking ? <Lock className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
-        {locking ? "Locked" : `${dayName(day)} looks right`}
+        {locking ? <CircleCheck className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
+        {locking ? "Confirmed" : `${dayName(day)} looks right`}
       </button>
     </div>
   )
@@ -413,6 +404,45 @@ function Locked({ day }: { day: number }) {
         <Undo2 className="size-3" aria-hidden /> Reopen
       </button>
     </p>
+  )
+}
+
+// Short blank logs: housekeeping, in grey. Never counted as a problem.
+function TidyUp() {
+  const s = useStore()
+  const now = Math.floor(useNow())
+  const items = [TODAY, YESTERDAY].flatMap((d) => shortBlanks(s.logs, d, now, s.dismissed))
+  if (!items.length) return null
+  const ids = items.map((l) => l.id)
+  const total = items.reduce((t, l) => t + (l.end as number) - l.start, 0)
+  const act = (keep: boolean) => {
+    const before = actions.tidyShort(ids, keep)
+    toast(keep ? `Kept ${items.length} short logs.` : `Deleted ${items.length} short logs, ${fmtDuration(total)}.`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+  }
+  return (
+    <section aria-label="Tidy up" className="border-b px-5 py-4 text-sm">
+      <h3 className="font-semibold">Tidy up</h3>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {items.length} short {items.length === 1 ? "log" : "logs"}, {fmtDuration(total)}, with no description or project. Probably accidental taps.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <button
+          onClick={() => {
+            const l = items[0]
+            focusOn(`short:${l.id}`, l.start, items[items.length - 1].end as number)
+          }}
+          className="min-h-8 rounded-lg border px-3 text-xs font-medium"
+        >
+          Show
+        </button>
+        <button onClick={() => act(false)} className="min-h-8 rounded-lg border px-3 text-xs font-medium">
+          Delete
+        </button>
+        <button onClick={() => act(true)} className="min-h-8 rounded-lg px-3 text-xs font-medium text-[var(--tg-text-2)] hover:bg-muted">
+          Keep
+        </button>
+      </div>
+    </section>
   )
 }
 
