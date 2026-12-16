@@ -1,4 +1,4 @@
-# Fix yesterday
+# Toggl Assignment
 
 A working prototype for the Toggl Senior Product Designer (AI-Native) assignment. A freelancer opens Toggl the morning after a messy day and fixes it in under a minute, on web, and sees the same result on the phone.
 
