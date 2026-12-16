@@ -8,6 +8,7 @@ import { TimerBar } from "@/components/timer-bar"
 import { Toolbar, WeekCalendar, type ViewMode } from "@/components/week-calendar"
 import { PhoneApp, PhoneFrame } from "@/phone/phone-app"
 import { usePath } from "@/router"
+import { useServerAlerts } from "@/server-alerts"
 import { ListView } from "@/views/list-view"
 import { Clients, Projects } from "@/views/projects-clients"
 import { Reports } from "@/views/reports"
@@ -42,6 +43,12 @@ function Web() {
 
 const embedded = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("embed")
 
+// One window plays the server. Inside /both, the parent does, so the phone frame doesn't double up.
+function ServerAlerts() {
+  useServerAlerts()
+  return null
+}
+
 export function App() {
   const path = usePath()
 
@@ -58,6 +65,7 @@ export function App() {
           </PhoneFrame>
         </div>
         {!embedded && <ProtoBar where="mobile" />}
+        {!embedded && <ServerAlerts />}
         <Toaster theme="light" position="top-center" />
       </div>
     )
@@ -71,6 +79,7 @@ export function App() {
           <iframe src="/phone?embed=1" title="Mobile prototype" className="h-full w-[430px] shrink-0 border-l bg-neutral-100" />
         </div>
         <ProtoBar where="both" />
+        <ServerAlerts />
         <Toaster theme="light" position="bottom-center" />
       </div>
     )
@@ -80,6 +89,7 @@ export function App() {
     <div className="flex h-svh flex-col">
       <Web />
       <ProtoBar where="web" />
+      <ServerAlerts />
       <Toaster theme="light" position="bottom-center" />
     </div>
   )

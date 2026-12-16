@@ -7,15 +7,23 @@ import { SyncConflictCard } from "@/components/sync-conflict"
 import { defaultFix, effectOf, signed, titleOf, type Problem } from "@/review"
 
 import { DAYS, PROJECTS, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
-import { actions, coveredMinutes, nowValue, useNow, useStore } from "@/store"
-import { openScenariosSoon } from "@/ui"
+import { actions, coveredMinutes, nowValue, useNow, useStore, type DeviceEvent } from "@/store"
+import { openScenariosSoon, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
 // The phone app: a phone-sized screen of the same account. Opens full screen on a real phone.
 export function PhoneFrame({ children }: { children: React.ReactNode }) {
   const now = useNow()
+  const ui = useUI()
   return (
     <div className="grid h-full place-items-center overflow-hidden bg-neutral-100 sm:py-4">
+      <div className="relative h-full w-full sm:h-auto sm:w-auto">
+      <button
+        aria-label={ui.phoneLocked ? "Wake the phone" : "Lock the phone"}
+        title={ui.phoneLocked ? "Side button: wake" : "Side button: lock"}
+        onClick={() => setUI({ phoneLocked: !ui.phoneLocked })}
+        className="absolute top-44 -right-[5px] z-10 hidden h-20 w-[6px] rounded-r-md bg-neutral-700 hover:bg-[#a84c9d] sm:block"
+      />
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#f7f6f6] sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
         <div className="hidden items-center justify-between px-8 pt-3 text-sm font-semibold sm:flex">
           <span>{fmtClock(now).replace(/ (AM|PM)$/, "")}</span>
@@ -23,6 +31,7 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
           <span>100%</span>
         </div>
         {children}
+      </div>
       </div>
     </div>
   )
@@ -52,14 +61,33 @@ export function PhoneApp() {
   const todayReview = useReview(TODAY)
   const [editing, setEditing] = React.useState<string | null>(null)
   const [sheet, setSheet] = React.useState<string[] | null>(null)
-  const [push, setPush] = React.useState<string | null>(null)
-  useDeviceEvents((text, kind, id) => {
-    if (kind === "nudge") setPush(id)
-    else toast(text)
+  const ui = useUI()
+  // Notices from web and the server arrive as push notifications, never as toasts
+  const [inbox, setInbox] = React.useState<string[]>([])
+  const [banner, setBanner] = React.useState<string | null>(null)
+  useDeviceEvents((_text, _kind, id) => {
+    setInbox((x) => [id, ...x])
+    if (!ui.phoneLocked) setBanner(id)
   })
+  React.useEffect(() => {
+    if (!banner) return
+    const t = setTimeout(() => setBanner(null), 8000)
+    return () => clearTimeout(t)
+  }, [banner])
+  // A reset clears every notice, so notifications whose notice is gone go too
+  const notes = inbox.map((id) => events.find((e) => e.id === id)).filter((e): e is DeviceEvent => !!e)
+  const bannerEvent = banner ? events.find((e) => e.id === banner) : undefined
+  const done = (id: string) => {
+    setInbox((x) => x.filter((i) => i !== id))
+    if (banner === id) setBanner(null)
+  }
+  const open = (e: DeviceEvent) => {
+    setUI({ phoneLocked: false })
+    setInbox([])
+    setBanner(null)
+    if (e.kind === "long" && e.logId) setSheet([e.logId])
+  }
   const fixedNote = [...events].reverse().find((e) => e.kind === "fixed")
-  // A reset clears every notice, so an alert whose notice is gone closes too
-  const pushEvent = push ? events.find((e) => e.id === push) : undefined
   const running = logs.find((l) => l.end === null)
   const groups = [
     { label: "Today", day: TODAY },
@@ -249,7 +277,12 @@ export function PhoneApp() {
 
       {sheet && <LogsSheet ids={sheet} onEdit={setEditing} onClose={() => setSheet(null)} />}
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
-      {pushEvent && <PushNotice text={pushEvent.text} onClose={() => setPush(null)} />}
+      {bannerEvent && !ui.phoneLocked && (
+        <div className="absolute inset-x-2 top-12 z-40">
+          <Notification e={bannerEvent} onDone={() => done(bannerEvent.id)} onOpen={() => open(bannerEvent)} />
+        </div>
+      )}
+      {ui.phoneLocked && <LockScreen notes={notes} onDone={done} onOpen={open} />}
     </>
   )
 }
@@ -279,45 +312,89 @@ function PhoneStartBar() {
   )
 }
 
-// What the 17:00 nudge looks like on the lock screen. Sent by the server, so it arrives with the app closed.
-function PushNotice({ text, onClose }: { text: string; onClose: () => void }) {
+// What a push says, by kind
+function noteOf(e: DeviceEvent) {
+  switch (e.kind) {
+    case "nudge":
+      return { title: "Time's up", body: e.text }
+    case "long":
+      return { title: "Running over 24 hours", body: e.text.replace(/^Running over 24 hours\? /, "") }
+    case "fixed":
+      return { title: "Yesterday fixed on web", body: e.text.replace(/^Yesterday fixed on web\. /, "") }
+    case "held":
+      return { title: "Your phone and web disagree", body: "Open Toggl to pick which is right. Nothing changes until you do." }
+    default:
+      return { title: e.text, body: "" }
+  }
+}
+
+// A push notification, the same on the lock screen and as a banner
+function Notification({ e, onDone, onOpen }: { e: DeviceEvent; onDone: () => void; onOpen: () => void }) {
   const { logs } = useStore()
-  const now = useNow()
-  const running = logs.find((l) => l.end === null)
-  const countdown = running?.limit != null ? running : null
-  const stopAt = countdown?.limit ?? null
-  const title = text.split("?")[0] + "?"
-  const body = text.slice(title.length).trim()
+  const log = e.logId ? logs.find((l) => l.id === e.logId) : undefined
+  const n = noteOf(e)
+  const stillRunning = log?.end === null
+  const stopAt = e.kind === "nudge" && stillRunning && log?.limit != null ? log.limit : null
   return (
-    <div className="absolute inset-0 z-30 flex flex-col bg-gradient-to-b from-[#2a1f2c] to-[#5b3b57] px-3 pt-12 text-white">
-      <p className="mt-2 text-center text-sm opacity-80">
-        {DAYS[dayOf(now)].long}, {DAYS[dayOf(now)].monthLong} {DAYS[dayOf(now)].date}
-      </p>
-      <p className="text-center text-7xl font-semibold tracking-tight tabular-nums">{fmtClock(now).replace(/ [AP]M/, "")}</p>
-      <div role="alert" className="mt-8 rounded-3xl bg-white/85 p-4 text-[#131213] shadow-xl backdrop-blur">
-        <div className="flex items-center gap-2 text-xs text-[#575456]">
+    <div role="alert" className="rounded-3xl bg-white/90 p-4 text-[#131213] shadow-xl backdrop-blur">
+      <button onClick={onOpen} className="block w-full text-left">
+        <span className="flex items-center gap-2 text-xs text-[#575456]">
           <span className="grid size-5 place-items-center rounded-md bg-[#a84c9d] text-[10px] font-bold text-white">T</span>
-          TOGGL TRACK <span className="ml-auto">now</span>
-        </div>
-        <p className="mt-2 font-semibold">{title}</p>
-        <p className="text-sm">{body}</p>
+          TOGGL TRACK <span className="ml-auto">{fmtAgo(e.at)}</span>
+        </span>
+        <span className="mt-1.5 block font-semibold">{n.title}</span>
+        {n.body && <span className="block text-sm">{n.body}</span>}
+      </button>
+      {(stopAt !== null || (e.kind === "long" && stillRunning)) && (
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-semibold">
-          <button
-            onClick={() => {
-              if (countdown && stopAt !== null) actions.stopTimer(countdown.id, stopAt, "phone")
-              onClose()
-              if (stopAt !== null) toast(`Stopped at ${fmtClock(stopAt)} from the lock screen`)
-            }}
-            className="rounded-xl bg-[#c65b4c] py-2.5 text-white"
-          >
-            {stopAt !== null ? `Stop at ${fmtClock(stopAt)}` : "OK"}
-          </button>
-          <button onClick={onClose} className="rounded-xl bg-black/[0.06] py-2.5">
+          {stopAt !== null ? (
+            <button
+              onClick={() => {
+                actions.stopTimer(log!.id, stopAt, "phone")
+                onDone()
+              }}
+              className="rounded-xl bg-[#c65b4c] py-2.5 text-white"
+            >
+              Stop at {fmtClock(stopAt)}
+            </button>
+          ) : (
+            <button onClick={onOpen} className="rounded-xl bg-[#a84c9d] py-2.5 text-white">
+              Review it
+            </button>
+          )}
+          <button onClick={onDone} className="rounded-xl bg-black/[0.06] py-2.5">
             Keep going
           </button>
         </div>
+      )}
+    </div>
+  )
+}
+
+const fmtAgo = (at: number) => {
+  const m = Math.floor((Date.now() - at) / 60000)
+  return m < 1 ? "now" : `${m}m ago`
+}
+
+// The lock screen. Pushes come from Toggl's server, so they arrive with the app closed.
+function LockScreen({ notes, onDone, onOpen }: { notes: DeviceEvent[]; onDone: (id: string) => void; onOpen: (e: DeviceEvent) => void }) {
+  const now = useNow()
+  const d = DAYS[dayOf(now)]
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col bg-gradient-to-b from-[#2a1f2c] to-[#5b3b57] px-3 pt-12 text-white">
+      <p className="mt-2 text-center text-sm opacity-80">
+        {d.long}, {d.monthLong} {d.date}
+      </p>
+      <p className="text-center text-7xl font-semibold tracking-tight tabular-nums">{fmtClock(now).replace(/ [AP]M/, "")}</p>
+      <div className="mt-6 min-h-0 flex-1 space-y-2 overflow-y-auto">
+        {notes.map((e) => (
+          <Notification key={e.id} e={e} onDone={() => onDone(e.id)} onOpen={() => onOpen(e)} />
+        ))}
+        {!notes.length && <p className="pt-6 text-center text-sm opacity-70">No notifications. Alerts from Toggl show up here.</p>}
       </div>
-      <p className="mt-auto pb-8 text-center text-xs opacity-70">Sent by Toggl's server, so it arrives with the app closed</p>
+      <button onClick={() => setUI({ phoneLocked: false })} className="mx-auto mt-3 mb-6 rounded-full bg-white/15 px-5 py-2 text-sm font-medium">
+        Open Toggl
+      </button>
     </div>
   )
 }

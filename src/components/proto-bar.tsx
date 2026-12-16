@@ -1,16 +1,16 @@
 import * as React from "react"
-import { ArrowUpRight, Clock, FlaskConical, RotateCcw, X } from "lucide-react"
+import { ArrowUpRight, Clock, FlaskConical, Lock, RotateCcw, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { DAYS, dayOf, fmtClock } from "@/data"
+import { DAYS, dayOf, earnedOnDay, fmtClock, fmtDuration, fmtUSD, loggedOnDay } from "@/data"
 import { navigate } from "@/router"
-import { actions, nowValue, useNow, useStore } from "@/store"
+import { actions, getState, nowValue, useNow, useStore } from "@/store"
 import { setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
 type Scenario = { title: string; what: string; how: string; cta: string; ready: boolean; run: () => void }
 
-function useScenarios(): Scenario[] {
+function useScenarios(where: "web" | "mobile" | "both"): Scenario[] {
   const { logs, locked } = useStore()
   const Y = DAYS[1].long
   const now = Math.floor(useNow())
@@ -18,8 +18,59 @@ function useScenarios(): Scenario[] {
   const runaway = seedTimer?.end === null ? seedTimer : undefined
   const yLocked = locked.some((x) => x.day === 1)
   const over24 = runaway ? Math.max(0, runaway.start + 24 * 60 + 5 - now) : 0
+  const lockPhone = () => setUI({ phoneLocked: true })
   const jump = over24 >= 60 ? `${Math.floor(over24 / 60)}h${over24 % 60 ? ` ${over24 % 60}m` : ""}` : `${over24}m`
-  return [
+  const COUNTDOWN: Scenario = where === "mobile" ? {
+      title: "A countdown runs out",
+      what: "Starts a 30 second countdown on the phone, then locks it. The clock doesn't move.",
+      how: "At zero the lock screen shows \"Time's up\" with Stop. Toggl today keeps counting into minus time, silently.",
+      cta: "Start and lock",
+      ready: true,
+      run: () => {
+        const n = nowValue()
+        actions.startTimer({ description: "Call with KK", projectId: "kka", billable: true, limit: n + 0.5 }, n, "phone")
+        lockPhone()
+      },
+    } : {
+      title: "A countdown runs out",
+      what: "Starts a countdown for KK that ends in 30 seconds. The clock doesn't move, you just wait.",
+      how: "At zero, web shows \"Time's up\" with Stop, and the phone gets a push. Toggl today goes into minus time with no alert.",
+      cta: "Start it",
+      ready: true,
+      run: () => {
+        const n = nowValue()
+        actions.startTimer({ description: "Call with KK", projectId: "kka", billable: true, limit: n + 0.5 }, n)
+        toast("Countdown started. 30 seconds.")
+      },
+    }
+  const mobileFirst: Scenario[] = [
+    {
+      title: "Lock the phone",
+      what: "Locks the screen, like putting the phone in your pocket. Alerts from Toggl arrive as push notifications.",
+      how: "Tap Open Toggl, or the side button, to unlock.",
+      cta: "Lock",
+      ready: true,
+      run: lockPhone,
+    },
+    {
+      title: "Web fixes yesterday while you're away",
+      what: `Accepts every fix on web and locks ${Y}, then locks the phone.`,
+      how: "The phone gets a push saying what changed. Open it and the day matches web.",
+      cta: "Fix on web",
+      ready: !yLocked,
+      run: () => {
+        const n = Math.floor(nowValue())
+        actions.acceptAll(1, n)
+        lockPhone()
+        setTimeout(() => {
+          const st = getState()
+          const r = { logged: loggedOnDay(st.logs, 1, n), earned: earnedOnDay(st.logs, 1, n) }
+          actions.lockDay(1, `Yesterday fixed on web. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
+        }, 600)
+      },
+    },
+  ]
+  const list: Scenario[] = [
     {
       title: "Quick taps with no project",
       what: "Adds three blank logs to today, 1m, 3m and 2m, like timers started by accident on the phone.",
@@ -43,26 +94,15 @@ function useScenarios(): Scenario[] {
         if (actions.phoneReconnects()) toast("The phone came back online")
       },
     },
-    {
-      title: "A countdown runs out",
-      what: "Starts a 30 min countdown for KK, then moves the clock 30 min ahead.",
-      how: "Web shows \"Time's up\" with Stop, and the phone gets a lock-screen alert. Toggl today goes into minus time with no alert.",
-      cta: "Run it",
-      ready: true,
-      run: () => {
-        const n = Math.floor(nowValue())
-        actions.startTimer({ description: "Call with KK", projectId: "kka", billable: true, limit: n + 30 }, n)
-        actions.travel(31)
-        toast("Countdown started, clock moved 30 min ahead")
-      },
-    },
+    COUNTDOWN,
     {
       title: "A timer runs past 24 hours",
       what: !runaway ? `Moves the clock ahead until ${Y}'s forgotten timer passes 24 hours.` : over24 > 0 ? `Moves the clock ${jump} ahead, so ${Y}'s forgotten timer passes 24 hours.` : `${Y}'s forgotten timer has already passed 24 hours.`,
-      how: runaway ? "Watch the alert under the timer and the day header." : `Needs ${Y}'s timer still running. Reset first.`,
+      how: !runaway ? `Needs ${Y}'s timer still running. Reset first.` : where === "mobile" ? "Locks the phone. The lock screen gets a push with Review it." : "Watch the alert under the timer, the day header, and the phone's push.",
       cta: !runaway ? "Move ahead" : over24 > 0 ? `Move ${jump} ahead` : "Show it",
       ready: !!runaway,
       run: () => {
+        if (where === "mobile") lockPhone()
         if (over24 > 0) actions.travel(over24)
         toast(over24 > 0 ? `Clock moved ${jump} ahead` : "It's already over 24 hours")
       },
@@ -75,17 +115,19 @@ function useScenarios(): Scenario[] {
       ready: true,
       run: () => {
         actions.reset()
+        setUI({ phoneLocked: false })
         toast("Back to the brief")
       },
     },
   ]
+  return where === "mobile" ? [...mobileFirst, ...list] : list
 }
 
 // Outside the product: opens once the main flow is done, and from the bar any time.
-function ScenariosModal() {
+function ScenariosModal({ where }: { where: "web" | "mobile" | "both" }) {
   const ui = useUI()
   const { locked } = useStore()
-  const scenarios = useScenarios()
+  const scenarios = useScenarios(where)
   const close = () => setUI({ scenarios: false })
   const done = locked.some((x) => x.day === 1)
   React.useEffect(() => {
@@ -149,7 +191,7 @@ export function ProtoBar({ where }: { where: "web" | "mobile" | "both" }) {
 
   return (
     <div className="relative z-40 shrink-0 bg-[#1c1a1c] text-white">
-      <ScenariosModal />
+      <ScenariosModal where={where} />
       <div className={cn("flex items-center gap-3 px-4 py-2 text-xs", where === "mobile" && "flex-wrap justify-center")}>
         <span className="font-semibold">
           Toggl assignment · {where === "web" ? "Web" : where === "mobile" ? "Mobile" : "Web and mobile"} prototype
@@ -162,7 +204,17 @@ export function ProtoBar({ where }: { where: "web" | "mobile" | "both" }) {
           <button onClick={() => setUI({ scenarios: true })} className="flex items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1.5 font-medium hover:bg-white/20">
             <FlaskConical className="size-3.5" /> Test scenarios
           </button>
-          <button onClick={() => actions.reset()} className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-white/80 hover:bg-white/10" aria-label="Reset to the brief">
+          {where === "mobile" && (
+            <button onClick={() => setUI({ phoneLocked: true })} className="flex items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1.5 font-medium hover:bg-white/20">
+              <Lock className="size-3.5" /> Lock phone
+            </button>
+          )}
+          <button
+            onClick={() => {
+              actions.reset()
+              setUI({ phoneLocked: false })
+            }}
+            className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-white/80 hover:bg-white/10" aria-label="Reset to the brief">
             <RotateCcw className="size-3.5" /> Reset
           </button>
           {other && (

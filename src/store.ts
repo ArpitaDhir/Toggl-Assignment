@@ -5,7 +5,7 @@ import * as React from "react"
 import { DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
 import { applyAll, applyFix, type Fix, type Problem } from "@/review"
 
-export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" }
+export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" | "long"; logId?: string }
 
 export type State = {
   logs: TimeLog[]
@@ -92,7 +92,7 @@ export function nowValue() {
   return (Date.now() - DAY0_MS) / 60000 + state.anchor
 }
 
-const ev = (text: string, to: DeviceEvent["to"], kind?: DeviceEvent["kind"]): DeviceEvent => ({ id: crypto.randomUUID(), text, at: Date.now(), to, kind })
+const ev = (text: string, to: DeviceEvent["to"], kind?: DeviceEvent["kind"], logId?: string): DeviceEvent => ({ id: crypto.randomUUID(), text, at: Date.now(), to, kind, logId })
 
 export function getState() {
   return state
@@ -145,8 +145,8 @@ export const actions = {
     setState((s) => ({
       ...s,
       logs: [
-        ...s.logs.map((l) => (l.end === null ? { ...l, end: Math.floor(now) } : l)),
-        { id, description: draft.description, projectId: draft.projectId, billable: draft.billable, limit: draft.limit ?? null, start: Math.floor(draft.start ?? now), end: null, device },
+        ...s.logs.map((l) => (l.end === null ? { ...l, end: now } : l)),
+        { id, description: draft.description, projectId: draft.projectId, billable: draft.billable, limit: draft.limit ?? null, start: draft.start ?? now, end: null, device },
       ],
       events: [...s.events, ev(`Timer started on ${device === "phone" ? "phone" : "web"}`, device === "phone" ? "web" : "phone", "stopped")],
     }))
@@ -220,7 +220,13 @@ export const actions = {
   },
   // The countdown ran out: tell web and phone once. Sent by the server, so the phone gets it with the app closed.
   timeUp(id: string, text: string) {
-    setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? { ...l, alerted: true } : l)), events: [...s.events, ev(text, "phone", "nudge")] }))
+    if (state.logs.find((l) => l.id === id)?.alerted) return
+    setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? { ...l, alerted: true } : l)), events: [...s.events, ev(text, "phone", "nudge", id)] }))
+  },
+  // A timer passed 24 hours: tell the phone once, from the server
+  longRun(id: string, text: string) {
+    if (state.logs.find((l) => l.id === id)?.alerted24) return
+    setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? { ...l, alerted24: true } : l)), events: [...s.events, ev(text, "phone", "long", id)] }))
   },
   // Move the prototype clock forward, to see what happens later
   travel(minutes: number) {

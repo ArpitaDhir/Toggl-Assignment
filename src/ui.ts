@@ -6,9 +6,10 @@ type UI = {
   focus: { id: string; start: number; end: number; at: number } | null
   openLogId: string | null // a log whose edit popover should open, e.g. one just added
   scenarios: boolean // the test scenarios modal, outside the product
+  phoneLocked: boolean // the phone prototype's lock screen
 }
 
-let ui: UI = { paneOpen: true, focus: null, openLogId: null, scenarios: false }
+let ui: UI = { paneOpen: true, focus: null, openLogId: null, scenarios: false, phoneLocked: false }
 const listeners = new Set<() => void>()
 
 export function setUI(patch: Partial<UI>) {

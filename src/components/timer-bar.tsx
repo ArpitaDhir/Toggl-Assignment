@@ -39,13 +39,6 @@ export function TimerBar() {
   const elapsed = running ? now - running.start : 0
   const overdue = countdown && remaining < 0
 
-  // Time's up: tell web and phone once. Toggl today just runs into minus time.
-  React.useEffect(() => {
-    if (running && countdown && remaining <= 0 && !running.alerted) {
-      actions.timeUp(running.id, `Still on ${project?.name ?? "this"}? Your ${fmtDuration(running.limit! - running.start)} countdown ended at ${fmtClock(running.limit!)}.`)
-    }
-  }, [running?.id, countdown, remaining <= 0]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const setProject = (id: string | null) => {
     const p = projectOf(id)
     if (running) actions.updateLog(running.id, { projectId: id, billable: p?.rate ? true : running.billable })
@@ -59,7 +52,7 @@ export function TimerBar() {
     else setDraft((d) => ({ ...d, billable: next }))
   }
   const start = (at?: number) => {
-    const startAt = Math.floor(at ?? nowValue())
+    const startAt = at ?? nowValue()
     // Count down to the plan end when the timer starts inside a plan, else to the set limit
     const plan = planned.find((b) => startAt >= b.start && startAt < b.end)
     const limit = mode === "down" ? (plan ? plan.end : startAt + limitMin) : null
@@ -216,7 +209,7 @@ export function TimerBar() {
           <AlertTriangle className="size-4 shrink-0" />
           <span className="font-semibold">Time's up.</span>
           <span>
-            Your countdown ended at {fmtClock(running.limit!)}, {fmtDuration(-remaining)} ago. Still working?
+            Your countdown ended at {fmtClock(running.limit!)}, {-remaining < 1 ? "just now" : `${fmtDuration(-remaining)} ago`}. Still working?
           </span>
           <span className="ml-auto flex gap-2">
             <button
