@@ -11,7 +11,6 @@ A working prototype for the Toggl Senior Product Designer (AI-Native) assignment
 - [The brief](#the-brief)
 - [What the prototype shows](#what-the-prototype-shows)
 - [Try it](#try-it)
-- [Run it locally](#run-it-locally)
 - [How it's built](#how-its-built)
 - [Project structure](#project-structure)
 - [Docs](#docs)
@@ -50,26 +49,6 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 7. "Reset scenario" starts again.
 
 Routes. `/` is the web app. `/phone` is the phone app, full screen on a real phone. `/both` shows both. Web and phone share state, so a change in one shows in the other, even in two tabs.
-
-## Run it locally
-
-Needs Node 20 or later.
-
-```bash
-git clone https://github.com/ArpitaDhir/Toggl-Assignment.git
-cd Toggl-Assignment
-npm install
-npm run dev
-```
-
-Then open http://localhost:5173/both.
-
-| Script | What it does |
-| --- | --- |
-| `npm run dev` | Starts the dev server |
-| `npm run build` | Type checks and builds to `dist/` |
-| `npm run preview` | Serves the built app |
-| `npm run lint` | Runs ESLint |
 
 ## How it's built
 
