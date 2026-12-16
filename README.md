@@ -32,7 +32,7 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 1. **The day tells the truth.** The day header reads "18h 20m logged · 4h planned · $366 earned", and a banner says "Yesterday needs a look".
 2. **The review finds the problems.** It opens in the side pane with one card per problem. Each card has its reason, its money effect, and ✓ and ✕. Each card zooms the calendar to the problem.
 3. **Fixes are suggestions.** Dashed blocks, Toggl's own "Plan tomorrow?" pattern. The forgotten timer gets an end at 5:00 PM yesterday, from the plan. The overlap counts once. The empty plan gets a log from the plan.
-4. **Accept all is informed.** The pill shows "18h 20m becomes 4h, $80" before the tap.
+4. **Accept all is informed.** The pill shows the day before and after, like "12h 34m becomes 4h, $80", before the tap.
 5. **"Why?"** Toggl AI explains a flag using the rule that found it.
 6. **"[Yesterday] looks right"** locks the day, so a late phone sync can't undo it.
 7. **The phone agrees.** The timer stops and the phone shows what changed on web.
