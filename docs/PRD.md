@@ -95,7 +95,7 @@ Four changes, each tied to the brief.
 
 1. **Phone sync conflict.** An offline phone that comes back with older data never changes the day on its own. Web and phone both show "Your phone and web disagree", each version with its time and money, and "Keep web" or "Phone was right". On a locked day, web stays until you pick.
 2. **Countdown to the plan end by default.** At zero the server pushes "Time's up" with "Stop at" the plan end and "Keep going". Web shows the same, instead of minus time.
-3. **24-hour alert.** A timer that passes 24 hours gets a push with "Review it", which opens that log on the phone. Web flags it under the timer from 8 hours.
+3. **A timer that checks in, firmer over time.** Past the plan end, a light orange "Still on KK?" with "Stop at 5:00 PM". After 11 PM, orange, "It's late. Still working?". Past 12 hours, red, "Did you forget it?" with "Review it". Past 24 hours, red, and a push to the phone. "Still working" quiets it until the next level. It sits in the side pane, or under the timer when the pane is closed.
 4. Onboarding asks "Do you bill clients by the hour?" and the rate, sets up the client before tasks, and the phone skips onboarding when web did it.
 
 ## User stories and acceptance criteria
@@ -163,7 +163,7 @@ As a freelancer who bills by the hour, the morning after a messy day:
 | --- | --- |
 | They start a new timer first | The review waits. The banner stays |
 | They close the review | Problems stay, and come back before invoicing |
-| The long timer was real | "Keep it", and stop flagging that project |
+| The long timer was real | "Leave it" in the review quiets every alert for that timer, the 24-hour push included |
 | The gap was partly work | Drag the dashed block to fit |
 | Travel to the call | A Billable switch on the suggestion |
 | Timer ran past midnight | Counts on Tuesday. The review zooms to its Wednesday part |

@@ -58,6 +58,7 @@ export type TimeLog = {
   limit?: number | null // countdown mode: when the time limit runs out, in prototype minutes
   alerted?: boolean // the "time's up" alert has been sent for this countdown
   alerted24?: boolean // the "over 24 hours" alert has been sent
+  ackLevel?: number // the person said "Still working" at this level of the run alert
 }
 
 export type TimeBlock = { id: string; description: string; projectId: string | null; start: number; end: number }

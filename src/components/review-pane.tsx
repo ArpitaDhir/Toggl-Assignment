@@ -6,6 +6,7 @@ import { DAYS, TODAY, YESTERDAY, at, dayOf, earnedOnDay, endOf, fmtClock, fmtDur
 import { applyAll, defaultFix, effectOf, findProblems, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
 import { actions, lockOf, useNow, useStore } from "@/store"
 import { SyncConflictCard } from "@/components/sync-conflict"
+import { RunAlert } from "@/components/run-alert"
 import { focusOn, openScenariosSoon, paneWidth, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
@@ -87,6 +88,9 @@ export function SidePane() {
   return (
     <aside aria-label="Side pane" style={{ width: paneWidth(ui.webWidth) }} className="flex shrink-0 flex-col border-l bg-background">
       <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-5 pt-4 empty:hidden">
+          <RunAlert inPane />
+        </div>
         {s.held.length > 0 && (
           <div className="px-5 pt-4">
             <SyncConflictCard />

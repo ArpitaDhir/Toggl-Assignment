@@ -4,7 +4,8 @@ import { toast } from "sonner"
 
 import { DAY, DAYS, PROJECTS, clientOf, dayOf, fmtClock, fmtDuration, fmtTimer, projectOf } from "@/data"
 import { actions, nowValue, useNow, useStore } from "@/store"
-import { focusOn, setUI } from "@/ui"
+import { useUI } from "@/ui"
+import { RunAlert } from "@/components/run-alert"
 import { stopWithToast } from "@/lib/stop"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +23,7 @@ const signedTimer = (min: number) => (min < 0 ? `-${fmtTimer(-min)}` : fmtTimer(
 // Toggl's top bar: type, pick a project, billable, count up or down, start and stop,
 // and edit start and stop from the time display.
 export function TimerBar() {
+  const ui = useUI()
   const { logs, planned } = useStore()
   const now = useNow()
   const running = logs.find((l) => l.end === null)
@@ -228,26 +230,7 @@ export function TimerBar() {
           </span>
         </div>
       )}
-      {running && !countdown && elapsed > 8 * 60 && (
-        <div role="alert" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[var(--tg-error-bg)] px-4 py-2.5 text-sm text-[var(--tg-error-fg)]">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="font-semibold">{elapsed > DAY ? "Running over 24 hours." : `Running ${fmtDuration(elapsed)}.`}</span>
-          <span className="min-w-0 truncate">
-            Started {DAYS[dayOf(running.start)].long} at {fmtClock(running.start)} on your {running.device === "phone" ? "phone" : "laptop"}. Did you forget it?
-          </span>
-          <button
-            onClick={() => {
-              // Open the review and take you to this timer's card and its place on the calendar
-              setUI({ paneOpen: true })
-              const plan = planned.find((b) => running.start >= b.start && running.start < b.end)
-              focusOn(`runaway:${running.id}`, running.start, plan?.end ?? running.start + 60)
-            }}
-            className="ml-auto shrink-0 rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            Review it
-          </button>
-        </div>
-      )}
+      {!ui.paneOpen && <RunAlert />}
     </div>
   )
 }

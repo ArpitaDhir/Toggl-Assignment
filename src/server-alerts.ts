@@ -10,7 +10,9 @@ export function useServerAlerts() {
   const now = useNow()
   const running = logs.find((l) => l.end === null)
   const timeUp = !!running && running.limit != null && now >= running.limit && !running.alerted
-  const over24 = !!running && now - running.start > DAY && !running.alerted24
+  const { dismissed } = useStore()
+  const quiet = !!running && (dismissed.includes(`runaway:${running.id}`) || (running.ackLevel ?? 0) >= 4)
+  const over24 = !!running && now - running.start > DAY && !running.alerted24 && !quiet
 
   React.useEffect(() => {
     if (!timeUp || !running || running.limit == null) return
