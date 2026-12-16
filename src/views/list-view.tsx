@@ -26,7 +26,7 @@ export function ListView() {
                 <span className="size-4 rounded border" />
                 <span className="font-semibold">{label}</span>
                 <span className="text-xs text-muted-foreground">
-                  {DAYS[d].short}, Dec {DAYS[d].date}
+                  {DAYS[d].label}
                 </span>
                 <button
                   aria-label={`Add a time log to ${label}`}

@@ -2,7 +2,7 @@
 // open in two tabs or side by side, stay in sync live.
 import * as React from "react"
 
-import { DAYS, SEED_LOGS, SEED_PLANNED, START_NOW, at, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
+import { DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, at, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
 import { applyAll, applyFix, type Fix, type Problem } from "@/review"
 
 export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" }
@@ -10,7 +10,8 @@ export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "p
 export type State = {
   logs: TimeLog[]
   planned: TimeBlock[]
-  anchor: number // real Date.now() when the prototype clock read START_NOW
+  anchor: number // minutes the test scenarios moved the clock ahead of real time
+  dayKey?: string // the real day this state was made on
   events: DeviceEvent[] // cross-device notices, e.g. "Timer stopped on web"
   dismissed: string[] // problems the person said no to
   locked: { day: number; at: number }[] // "Tuesday looks right"
@@ -18,16 +19,19 @@ export type State = {
   countdown: boolean // count down to the plan end, on by default after the fix
 }
 
-const KEY = "fix-yesterday-v2"
+const KEY = "fix-yesterday-v3"
 
 function seed(): State {
-  return { logs: SEED_LOGS, planned: SEED_PLANNED, anchor: Date.now(), events: [], dismissed: [], locked: [], held: [], countdown: true }
+  return { logs: SEED_LOGS, planned: SEED_PLANNED, anchor: 0, dayKey: DAY_KEY, events: [], dismissed: [], locked: [], held: [], countdown: true }
 }
 
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...seed(), ...(JSON.parse(raw) as State) }
+    if (raw) {
+      const saved = JSON.parse(raw) as State
+      if (saved.dayKey === DAY_KEY) return { ...seed(), ...saved }
+    }
   } catch {
     /* storage unavailable */
   }
@@ -73,7 +77,7 @@ export function useStore() {
   )
 }
 
-// Prototype clock in minutes: starts at Wed 09:00 and ticks in real time.
+// Prototype clock in minutes: real time, plus any jump a test scenario made.
 export function useNow() {
   const s = useStore()
   const [t, setT] = React.useState(() => Date.now())
@@ -81,11 +85,11 @@ export function useNow() {
     const id = setInterval(() => setT(Date.now()), 1000)
     return () => clearInterval(id)
   }, [])
-  return START_NOW + (t - s.anchor) / 60000
+  return (t - DAY0_MS) / 60000 + s.anchor
 }
 
 export function nowValue() {
-  return START_NOW + (Date.now() - state.anchor) / 60000
+  return (Date.now() - DAY0_MS) / 60000 + state.anchor
 }
 
 const ev = (text: string, to: DeviceEvent["to"], kind?: DeviceEvent["kind"]): DeviceEvent => ({ id: crypto.randomUUID(), text, at: Date.now(), to, kind })
@@ -174,7 +178,7 @@ export const actions = {
   },
   // Move the prototype clock forward, to see what happens later
   travel(minutes: number) {
-    setState((s) => ({ ...s, anchor: s.anchor - minutes * 60000 }))
+    setState((s) => ({ ...s, anchor: s.anchor + minutes }))
   },
   updateLog(id: string, patch: Partial<TimeLog>) {
     setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))

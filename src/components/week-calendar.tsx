@@ -7,7 +7,7 @@ import { useReview, useReviewCount } from "@/components/review-pane"
 import { defaultFix, titleOf, type Problem } from "@/review"
 import { actions } from "@/store"
 import { setUI, useUI } from "@/ui"
-import { YESTERDAY } from "@/data"
+import { WEEK_NO, YESTERDAY } from "@/data"
 import {
   DAY,
   DAYS,
@@ -46,7 +46,7 @@ export function Toolbar({ mode, setMode, range, setRange }: { mode: ViewMode; se
           <ChevronLeft className="size-4" />
         </button>
         <span className="flex items-center gap-2 px-3 text-sm">
-          <CalendarDays className="size-4" /> This week <span className="hidden text-muted-foreground xl:inline">• W51</span>
+          <CalendarDays className="size-4" /> This week <span className="hidden text-muted-foreground xl:inline">• W{WEEK_NO}</span>
         </span>
         <button className="grid size-9 place-items-center" aria-label="Next">
           <ChevronRight className="size-4" />

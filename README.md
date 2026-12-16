@@ -31,10 +31,10 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 
 1. **The day tells the truth.** The day header reads "18h 20m logged · 4h planned · $366 earned", and a banner says "Yesterday needs a look".
 2. **The review finds the problems.** It opens in the side pane with one card per problem. Each card has its reason, its money effect, and ✓ and ✕. Each card zooms the calendar to the problem.
-3. **Fixes are suggestions.** Dashed blocks, Toggl's own "Plan tomorrow?" pattern. The forgotten timer gets an end on Tuesday, 17:00 from the plan. The overlap counts once. The empty plan gets a log from the plan.
+3. **Fixes are suggestions.** Dashed blocks, Toggl's own "Plan tomorrow?" pattern. The forgotten timer gets an end at 5:00 PM yesterday, from the plan. The overlap counts once. The empty plan gets a log from the plan.
 4. **Accept all is informed.** The pill shows "18h 20m becomes 4h, $80" before the tap.
 5. **"Why?"** Toggl AI explains a flag using the rule that found it.
-6. **"Tuesday looks right"** locks the day, so a late phone sync can't undo it.
+6. **"[Yesterday] looks right"** locks the day, so a late phone sync can't undo it.
 7. **The phone agrees.** The timer stops and the phone shows what changed on web.
 8. **Reasons to come back.** The day is ready to bill, and next time the phone nudges at the plan end.
 9. **It works like Toggl.** Start and stop a timer, count up or down, click the time to edit start and stop with their dates, click the calendar to add a log, pick a project, mark billable, and see it all in Reports. Anything you break gets caught by the review too.
@@ -48,7 +48,7 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 4. Fix each one with ✓, or tap "Accept all".
 5. Tap "Tuesday looks right". Watch the phone.
 6. Open **Test scenarios** in the dark bar at the bottom. Each one says what it tests: the brief as it is, the phone missing the fix, a countdown running out, a timer passing 24 hours.
-7. Reset in the bottom bar starts again. The bar also switches between the web and mobile prototypes, and shows the prototype time, Wednesday 9:00 AM, the morning after.
+7. Reset in the bottom bar starts again. The bar also switches between the web and mobile prototypes, and shows the time. The prototype runs on your real clock: yesterday is always the brief's day, and the forgotten timer started at 4:30 PM yesterday.
 
 Routes. `/` is the web app. `/phone` is the phone app, full screen on a real phone. `/both` shows both. Web and phone share state, so a change in one shows in the other, even in two tabs.
 

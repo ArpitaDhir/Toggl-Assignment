@@ -204,7 +204,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
             <select aria-label="Start date" value={startDay} onChange={(e) => setStartDay(Number(e.target.value))} onBlur={saveTimes} className="rounded-lg bg-muted px-2 py-1.5">
               {dayOptions.map((d, i) => (
                 <option key={d.short} value={i}>
-                  {d.short}, Dec {d.date}
+                  {d.label}
                 </option>
               ))}
             </select>
@@ -223,7 +223,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
             <select aria-label="Stop date" value={endDay} onChange={(e) => setEndDay(Number(e.target.value))} onBlur={saveTimes} className="rounded-lg bg-muted px-2 py-1.5">
               {dayOptions.map((d, i) => (
                 <option key={d.short} value={i}>
-                  {d.short}, Dec {d.date}
+                  {d.label}
                 </option>
               ))}
             </select>
@@ -245,7 +245,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
             <Clock className="size-3.5" /> {fmtDuration((newEnd ?? end) - (newStart ?? log.start))}
           </span>
           {running && (
-            <span className="text-xs text-muted-foreground">A stop on an earlier day works, e.g. Tue 17:00.</span>
+            <span className="text-xs text-muted-foreground">A stop on an earlier day works, like yesterday at 5:00 PM.</span>
           )}
         </div>
         {error && changed && <p className="text-xs text-[#8a0701]">{error}</p>}

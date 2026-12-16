@@ -2,14 +2,14 @@ import * as React from "react"
 import { AlertTriangle, Bell, Briefcase, Check, ChevronDown, Clock, Copy, Lock, MoreHorizontal, Plus, Smartphone, Sparkles, Undo2, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { DAYS, TODAY, YESTERDAY, at, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
+import { DAYS, TODAY, dayOf, YESTERDAY, at, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
 import { applyAll, defaultFix, effectOf, findProblems, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
 import { actions, useNow, useStore } from "@/store"
 import { focusOn, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
 export const dayName = (d: number) => DAYS[d].long
-const dayChip = (d: number) => `${DAYS[d].short}, Dec ${DAYS[d].date}`
+const dayChip = (d: number) => DAYS[d].label
 
 export function useReview(day: number = YESTERDAY) {
   const s = useStore()
@@ -108,7 +108,7 @@ function DayReview({ day }: { day: number }) {
             <ChevronDown className={cn("size-3.5 transition-transform", !open && "-rotate-90")} />
           </p>
           <h2 className="mt-1 text-lg font-semibold">
-            {dayName(day)}, Dec {DAYS[day].date}
+            {dayName(day)}, {DAYS[day].month} {DAYS[day].date}
           </h2>
           <p className="text-xs text-muted-foreground tabular-nums">
             {fmtDuration(r.logged)} logged · {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned
@@ -412,7 +412,7 @@ function HeldCard({ log, now }: { log: TimeLog; now: number }) {
         <Smartphone className="size-4" /> Your phone had older data
       </p>
       <p className="mt-1 text-xs leading-relaxed">
-        It was offline, and still had the timer running from 4:30 PM Tuesday, {fmtDuration(endOf(log, now) - log.start)}. Tuesday is locked, so we kept your fix.
+        It was offline, and still had the timer running from {fmtClock(log.start)} {dayName(dayOf(log.start))}, {fmtDuration(endOf(log, now) - log.start)}. {dayName(dayOf(log.start))} is locked, so we kept your fix.
       </p>
       <div className="mt-3 flex gap-2">
         <button onClick={() => actions.resolveHeld(false)} className="rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white">

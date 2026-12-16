@@ -13,10 +13,14 @@ function useScenarios(): Scenario[] {
   const { logs, locked } = useStore()
   const runaway = logs.find((l) => l.end === null && dayOf(l.start) === 1)
   const tuesdayLocked = locked.some((x) => x.day === 1)
+  const Y = DAYS[1].long
+  const now = Math.floor(useNow())
+  const over24 = runaway ? Math.max(0, runaway.start + 24 * 60 + 5 - now) : 0
+  const jump = over24 >= 60 ? `${Math.floor(over24 / 60)}h${over24 % 60 ? ` ${over24 % 60}m` : ""}` : `${over24}m`
   return [
     {
       title: "The brief, as it is",
-      what: "Tuesday as the brief describes it. Wednesday 9:00 AM, the morning after.",
+      what: `Yesterday, ${Y}, as the brief describes it. Today runs on your real time.`,
       how: "Starts over. Your changes are cleared.",
       cta: "Reset",
       run: () => {
@@ -26,10 +30,10 @@ function useScenarios(): Scenario[] {
     },
     {
       title: "The phone missed the fix",
-      what: "The phone was offline all night and still has Tuesday's timer running. It comes back online now and syncs.",
+      what: `The phone was offline all night and still has ${Y}'s timer running. It comes back online now and syncs.`,
       how: tuesdayLocked
-        ? "Tuesday is locked, so the review should keep your fix and ask."
-        : "Tuesday isn't locked, so watch it create an all-night overlap. Try again after \"Tuesday looks right\".",
+        ? `${Y} is locked, so the review should keep your fix and ask.`
+        : `${Y} isn't locked, so watch it create an all-night overlap. Try again after "${Y} looks right".`,
       cta: "Bring the phone online",
       run: () => {
         actions.phoneWasOffline(nowValue())
@@ -50,12 +54,12 @@ function useScenarios(): Scenario[] {
     },
     {
       title: "A timer runs past 24 hours",
-      what: "Moves the clock 8 hours ahead, so Tuesday's forgotten timer passes 24 hours.",
-      how: runaway ? "Watch the alert under the timer and the day header." : "Needs Tuesday's timer still running. Reset first.",
-      cta: "Move 8 hours ahead",
+      what: over24 > 0 ? `Moves the clock ${jump} ahead, so ${Y}'s forgotten timer passes 24 hours.` : `${Y}'s forgotten timer has already passed 24 hours in real time.`,
+      how: runaway ? "Watch the alert under the timer and the day header." : `Needs ${Y}'s timer still running. Reset first.`,
+      cta: over24 > 0 ? `Move ${jump} ahead` : "Show it",
       run: () => {
-        actions.travel(8 * 60)
-        toast("Clock moved 8 hours ahead")
+        if (over24 > 0) actions.travel(over24)
+        toast(over24 > 0 ? `Clock moved ${jump} ahead` : "It's already over 24 hours")
       },
     },
   ]
@@ -64,6 +68,7 @@ function useScenarios(): Scenario[] {
 // A bar under the prototype, outside the product: switch between web and mobile, and run test scenarios.
 export function ProtoBar({ where }: { where: "web" | "mobile" | "both" }) {
   const now = useNow()
+  const moved = useStore().anchor > 0
   const [open, setOpen] = React.useState(false)
   const scenarios = useScenarios()
   const other = where === "mobile" ? { to: "/", label: "Open the web prototype" } : where === "web" ? { to: "/phone", label: "Open the mobile prototype" } : null
@@ -99,7 +104,7 @@ export function ProtoBar({ where }: { where: "web" | "mobile" | "both" }) {
           Toggl assignment · {where === "web" ? "Web" : where === "mobile" ? "Mobile" : "Web and mobile"} prototype
         </span>
         <span className="flex items-center gap-1.5 text-white/70">
-          <Clock className="size-3.5" /> Prototype time {DAYS[dayOf(now)].short}, Dec {DAYS[dayOf(now)].date}, {fmtClock(now)}
+          <Clock className="size-3.5" /> {moved ? "Prototype time" : "Now"} {DAYS[dayOf(now)].label}, {fmtClock(now)}{moved ? " (moved ahead)" : ""}
         </span>
         <div className={cn("flex items-center gap-2", where !== "mobile" && "ml-auto")}>
           <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1.5 font-medium hover:bg-white/20">

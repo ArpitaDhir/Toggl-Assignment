@@ -1,22 +1,35 @@
 // Seed data: exactly the afternoon in the brief, with the names from the test account.
-// Times are minutes from Monday 00:00 of the week (Mon 14 Dec 2026).
-// "Now" starts at Wednesday 09:00, the morning the freelancer opens the laptop,
-// and then ticks in real time.
+// The prototype runs on real time. "Yesterday" is always the real yesterday:
+// day 0 is the day before yesterday, day 1 yesterday, day 2 today.
+// Times are minutes from local midnight of day 0.
 
 export const DAY = 24 * 60
 export const at = (day: number, h: number, m = 0) => day * DAY + h * 60 + m
 
-export const START_NOW = at(2, 9, 0)
+const today0 = new Date()
+today0.setHours(0, 0, 0, 0)
+const day0 = new Date(today0)
+day0.setDate(day0.getDate() - 2)
+export const DAY0_MS = day0.getTime()
+export const DAY_KEY = today0.toDateString() // a new day starts the brief again
 
-export const DAYS = [
-  { short: "Mon", long: "Monday", date: 14 },
-  { short: "Tue", long: "Tuesday", date: 15 },
-  { short: "Wed", long: "Wednesday", date: 16 },
-  { short: "Thu", long: "Thursday", date: 17 },
-  { short: "Fri", long: "Friday", date: 18 },
-  { short: "Sat", long: "Saturday", date: 19 },
-  { short: "Sun", long: "Sunday", date: 20 },
-]
+export const DAYS = Array.from({ length: 7 }, (_, i) => {
+  const d = new Date(day0)
+  d.setDate(d.getDate() + i)
+  const short = d.toLocaleDateString("en-US", { weekday: "short" })
+  const long = d.toLocaleDateString("en-US", { weekday: "long" })
+  const month = d.toLocaleDateString("en-US", { month: "short" })
+  const monthLong = d.toLocaleDateString("en-US", { month: "long" })
+  return { short, long, date: d.getDate(), month, monthLong, label: `${short}, ${month} ${d.getDate()}` }
+})
+
+// ISO week number of today, as Toggl shows it (W51)
+export const WEEK_NO = (() => {
+  const d = new Date(today0)
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7))
+  const jan4 = new Date(d.getFullYear(), 0, 4)
+  return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7)
+})()
 export const TODAY = 2
 export const YESTERDAY = 1
 

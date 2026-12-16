@@ -274,7 +274,7 @@ function TimesPopover({ onClose, onStartAt }: { onClose: () => void; onStartAt: 
         <select aria-label={`${label} date`} value={day} onChange={(ev) => setDay(Number(ev.target.value))} className="flex-1 rounded-lg border px-2 py-2">
           {days.map((d, i) => (
             <option key={d.short} value={i}>
-              {d.short}, Dec {d.date}
+              {d.label}
             </option>
           ))}
         </select>
@@ -287,7 +287,7 @@ function TimesPopover({ onClose, onStartAt }: { onClose: () => void; onStartAt: 
     <div className="absolute right-0 z-50 mt-1 w-80 space-y-3 rounded-xl border bg-popover p-4 text-sm whitespace-normal shadow-lg">
       {Row({ label: "Start", day: startDay, setDay: setStartDay, t: startT, setT: setStartT })}
       {running && Row({ label: "Stop", day: stopDay, setDay: setStopDay, t: stopT, setT: setStopT })}
-      {running && <p className="text-xs text-muted-foreground">Leave Stop empty to keep it running. A stop on an earlier day works, like Tue at 17:00.</p>}
+      {running && <p className="text-xs text-muted-foreground">Leave Stop empty to keep it running. A stop on an earlier day works, like yesterday at 5:00 PM.</p>}
       {error && <p className="text-xs text-[#8a0701]">{error}</p>}
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className="rounded-lg border px-3 py-1.5 text-xs font-medium">

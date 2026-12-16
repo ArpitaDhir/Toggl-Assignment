@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Filter, Layers, Share2, Sparkles } from "lucide-react"
 
-import { DAYS, amountOf, clientOf, endOf, fmtDuration, fmtMoney, loggedOnDay, PROJECTS } from "@/data"
+import { DAYS, WEEK_NO, amountOf, clientOf, endOf, fmtDuration, fmtMoney, loggedOnDay, PROJECTS } from "@/data"
 import { useNow, useStore } from "@/store"
 import { cn } from "@/lib/utils"
 
@@ -41,7 +41,7 @@ export function Reports() {
         <span className="flex h-9 items-center rounded-lg border">
           <ChevronLeft className="mx-2 size-4" />
           <span className="flex items-center gap-2 px-2">
-            <CalendarDays className="size-4" /> This week • W51
+            <CalendarDays className="size-4" /> This week • W{WEEK_NO}
           </span>
           <ChevronRight className="mx-2 size-4" />
         </span>

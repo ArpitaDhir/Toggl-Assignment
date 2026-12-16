@@ -10,11 +10,12 @@ import { cn } from "@/lib/utils"
 
 // The phone app: a phone-sized screen of the same account. Opens full screen on a real phone.
 export function PhoneFrame({ children }: { children: React.ReactNode }) {
+  const now = useNow()
   return (
     <div className="grid h-full place-items-center overflow-hidden bg-neutral-100 sm:py-4">
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#f7f6f6] sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
         <div className="hidden items-center justify-between px-8 pt-3 text-sm font-semibold sm:flex">
-          <span>9:00</span>
+          <span>{fmtClock(now).replace(/ (AM|PM)$/, "")}</span>
           <span className="h-7 w-28 rounded-full bg-neutral-900" />
           <span>100%</span>
         </div>
@@ -221,7 +222,7 @@ function PushNotice({ text, onClose }: { text: string; onClose: () => void }) {
   return (
     <div className="absolute inset-0 z-30 flex flex-col bg-gradient-to-b from-[#2a1f2c] to-[#5b3b57] px-3 pt-12 text-white">
       <p className="mt-2 text-center text-sm opacity-80">
-        {DAYS[dayOf(now)].long}, December {DAYS[dayOf(now)].date}
+        {DAYS[dayOf(now)].long}, {DAYS[dayOf(now)].monthLong} {DAYS[dayOf(now)].date}
       </p>
       <p className="text-center text-7xl font-semibold tracking-tight tabular-nums">{fmtClock(now).replace(/ [AP]M/, "")}</p>
       <div role="alert" className="mt-8 rounded-3xl bg-white/85 p-4 text-[#131213] shadow-xl backdrop-blur">
@@ -288,7 +289,7 @@ function EditSheet({ log, onClose }: { log: TimeLog; onClose: () => void }) {
 
   const label = (m: number) => {
     const d = dayOf(m)
-    const dn = d === TODAY ? "Today" : d === YESTERDAY ? "Yesterday" : "Mon, Dec 14"
+    const dn = d === TODAY ? "Today" : d === YESTERDAY ? "Yesterday" : DAYS[d].label
     return `${dn}  ${fmtClock(m)}`
   }
   const nudge = (delta: number) => setEnd((e) => (e ?? Math.floor(now)) + delta)
