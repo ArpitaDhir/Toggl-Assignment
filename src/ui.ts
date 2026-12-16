@@ -6,13 +6,11 @@ type UI = {
   focus: { id: string; start: number; end: number; at: number } | null
   openLogId: string | null // a log whose edit popover should open, e.g. one just added
   scenarios: boolean // the test scenarios modal, outside the product
-  phoneLocked: boolean // the phone prototype's lock screen
   webWidth: number // width of the web app area, for layout
   sidebarManual: boolean | null // the person folded or unfolded the sidebar themselves
-  hint: string | null // after a test: where to look
 }
 
-let ui: UI = { paneOpen: true, focus: null, openLogId: null, scenarios: false, phoneLocked: false, webWidth: typeof window === "undefined" ? 1440 : window.innerWidth, sidebarManual: null, hint: null }
+let ui: UI = { paneOpen: true, focus: null, openLogId: null, scenarios: false, webWidth: typeof window === "undefined" ? 1440 : window.innerWidth, sidebarManual: null }
 const listeners = new Set<() => void>()
 
 export function setUI(patch: Partial<UI>) {

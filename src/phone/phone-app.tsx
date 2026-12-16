@@ -8,21 +8,21 @@ import { defaultFix, effectOf, signed, titleOf, type Problem } from "@/review"
 
 import { DAYS, PROJECTS, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
 import { actions, coveredMinutes, nowValue, useNow, useStore, type DeviceEvent } from "@/store"
-import { openScenariosSoon, setUI, useUI } from "@/ui"
+import { openScenariosSoon } from "@/ui"
 import { useDialogFocus } from "@/lib/use-dialog-focus"
 import { cn } from "@/lib/utils"
 
 // The phone app: a phone-sized screen of the same account. Opens full screen on a real phone.
 export function PhoneFrame({ children }: { children: React.ReactNode }) {
   const now = useNow()
-  const ui = useUI()
+  const { phoneLocked } = useStore()
   return (
     <div className="grid h-full place-items-center overflow-hidden bg-neutral-100 sm:py-4">
       <div className="relative h-full w-full sm:h-auto sm:w-auto">
       <button
-        aria-label={ui.phoneLocked ? "Wake the phone" : "Lock the phone"}
-        title={ui.phoneLocked ? "Side button: wake" : "Side button: lock"}
-        onClick={() => setUI({ phoneLocked: !ui.phoneLocked })}
+        aria-label={phoneLocked ? "Wake the phone" : "Lock the phone"}
+        title={phoneLocked ? "Side button: wake" : "Side button: lock"}
+        onClick={() => actions.lockPhone(!phoneLocked)}
         className="absolute top-44 -right-[5px] z-10 hidden h-20 w-[6px] rounded-r-md bg-neutral-700 hover:bg-[var(--tg-accent)] sm:block"
       />
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--tg-phone-bg)] sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
@@ -59,19 +59,18 @@ function useDeviceEvents(onEvent: (text: string, kind: string | undefined, id: s
 }
 
 export function PhoneApp() {
-  const { logs, events } = useStore()
+  const { logs, events, phoneLocked } = useStore()
   const now = useNow()
   const review = useReview()
   const todayReview = useReview(TODAY)
   const [editing, setEditing] = React.useState<string | null>(null)
   const [sheet, setSheet] = React.useState<string[] | null>(null)
-  const ui = useUI()
   // Notices from web and the server arrive as push notifications, never as toasts
   const [inbox, setInbox] = React.useState<string[]>([])
   const [banner, setBanner] = React.useState<string | null>(null)
   useDeviceEvents((_text, _kind, id) => {
     setInbox((x) => [id, ...x])
-    if (!ui.phoneLocked) setBanner(id)
+    if (!phoneLocked) setBanner(id)
   })
   React.useEffect(() => {
     if (!banner) return
@@ -86,7 +85,7 @@ export function PhoneApp() {
     if (banner === id) setBanner(null)
   }
   const open = (e: DeviceEvent) => {
-    setUI({ phoneLocked: false })
+    actions.lockPhone(false)
     setInbox([])
     setBanner(null)
     if (e.kind === "long" && e.logId) setSheet([e.logId])
@@ -286,12 +285,12 @@ export function PhoneApp() {
 
       {sheet && <LogsSheet ids={sheet} onEdit={setEditing} onClose={() => setSheet(null)} />}
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
-      {bannerEvent && !ui.phoneLocked && (
+      {bannerEvent && !phoneLocked && (
         <div className="absolute inset-x-2 top-12 z-40">
           <Notification e={bannerEvent} onDone={() => done(bannerEvent.id)} onOpen={() => open(bannerEvent)} />
         </div>
       )}
-      {ui.phoneLocked && <LockScreen notes={notes} onDone={done} onOpen={open} />}
+      {phoneLocked && <LockScreen notes={notes} onDone={done} onOpen={open} />}
     </>
   )
 }
@@ -331,7 +330,7 @@ function noteOf(e: DeviceEvent) {
     case "fixed":
       return { title: "Yesterday fixed on web", body: e.text.replace(/^Yesterday fixed on web\. /, "") }
     case "held":
-      return { title: "Your phone and web disagree", body: "Open Toggl to pick which is right. Nothing changes until you do." }
+      return { title: "Phone and web disagree", body: "Tap to pick which one is right." }
     default:
       return { title: e.text, body: "" }
   }
@@ -431,7 +430,7 @@ function LockScreen({ notes, onDone, onOpen }: { notes: DeviceEvent[]; onDone: (
         ))}
         {!notes.length && <p className="pt-4 text-center text-sm opacity-75">No notifications. Alerts from Toggl show up here.</p>}
       </div>
-      <button onClick={() => setUI({ phoneLocked: false })} className="mx-auto mt-3 mb-6 rounded-full bg-white/15 px-5 py-2 text-sm font-medium">
+      <button onClick={() => actions.lockPhone(false)} className="mx-auto mt-3 mb-6 rounded-full bg-white/15 px-5 py-2 text-sm font-medium">
         Open Toggl
       </button>
     </div>

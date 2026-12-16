@@ -20,55 +20,47 @@ export function SyncConflictCard({ compact = false }: { compact?: boolean }) {
   const p = side(phone)
 
   return (
-    <div role="alert" className={cn("rounded-lg border border-[var(--tg-warn-stroke)] bg-[var(--tg-warn-soft)] text-sm text-[var(--tg-ink)]", compact ? "rounded-2xl p-4" : "p-4")}>
-      <p className="font-semibold">Your phone and web disagree</p>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--tg-text-2)]">
-        Your phone lost signal while {dayWord}'s {fmtClock(phone.start)} timer was running. You stopped that timer on web. The phone just came back online, and it still thinks the timer is running.
+    <div role="alert" className={cn("rounded-lg border border-[var(--tg-warn-stroke)] bg-[var(--tg-warn-soft)] p-4 text-sm text-[var(--tg-ink)]", compact && "rounded-2xl")}>
+      <p className="font-semibold">Phone and web disagree</p>
+      <p className="text-xs text-[var(--tg-text-2)]">
+        {dayWord}'s {fmtClock(phone.start)} timer
       </p>
 
-      <div className="mt-3 overflow-hidden rounded-lg border border-[var(--tg-stroke)] bg-white text-xs">
+      <dl className="mt-3 divide-y divide-[var(--tg-stroke)] overflow-hidden rounded-lg border border-[var(--tg-stroke)] bg-white text-sm">
         <div className="flex items-center gap-2 px-3 py-2">
-          <Laptop className="size-3.5 shrink-0 text-[var(--tg-text-2)]" />
-          <span className="flex-1">
-            <span className="font-semibold">Web</span> · stopped at {fmtClock(web.end as number)}
-          </span>
-          <span className="tabular-nums">
-            {w.time} · {w.money}
-          </span>
+          <Laptop className="size-4 shrink-0 text-[var(--tg-text-2)]" aria-hidden />
+          <dt className="flex-1">
+            <span className="font-semibold">Web</span> <span className="text-[var(--tg-text-2)]">stopped {fmtClock(web.end as number)}</span>
+          </dt>
+          <dd className="tabular-nums">{w.time}</dd>
         </div>
-        <div className="flex items-center gap-2 border-t border-[var(--tg-stroke)] px-3 py-2">
-          <Smartphone className="size-3.5 shrink-0 text-[var(--tg-text-2)]" />
-          <span className="flex-1">
-            <span className="font-semibold">Phone</span> · still running
-          </span>
-          <span className="tabular-nums">
-            {p.time} · {p.money}
-          </span>
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Smartphone className="size-4 shrink-0 text-[var(--tg-text-2)]" aria-hidden />
+          <dt className="flex-1">
+            <span className="font-semibold">Phone</span> <span className="text-[var(--tg-text-2)]">still running</span>
+          </dt>
+          <dd className="tabular-nums">{p.time}</dd>
         </div>
-      </div>
+      </dl>
 
-      <p className="mt-2 text-xs text-[var(--tg-text-2)]">
-        {locked ? `${dayWord} is locked, so web stays until you say otherwise.` : "Nothing changes until you pick."}
-      </p>
-
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           onClick={() => {
             actions.resolveHeld(false)
-            toast(`Kept web. ${dayWord}'s timer stopped at ${fmtClock(web.end as number)}.`)
+            toast(`Kept web. ${w.time}, ${w.money}.`)
           }}
-          className="rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+          className={cn("rounded-lg bg-[var(--tg-accent)] font-semibold text-white", compact ? "min-h-11" : "min-h-9")}
         >
-          Keep web, {w.time}
+          Keep web
         </button>
         <button
           onClick={() => {
             actions.resolveHeld(true)
-            toast(`Used the phone. The timer is running again${locked ? ` and ${dayWord} is reopened` : ""}.`)
+            toast(`Kept phone. The timer is running again${locked ? `, and ${dayWord} is open again` : ""}.`)
           }}
-          className="rounded-lg border border-[var(--tg-stroke-2)] bg-white px-3 py-1.5 text-xs font-medium"
+          className={cn("rounded-lg border border-[var(--tg-stroke-2)] bg-white font-medium", compact ? "min-h-11" : "min-h-9")}
         >
-          Phone was right, still running
+          Keep phone
         </button>
       </div>
     </div>

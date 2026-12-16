@@ -2,12 +2,13 @@
 // open in two tabs or side by side, stay in sync live.
 import * as React from "react"
 
-import { DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
+import { DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, at, earnedOnDay, fmtDuration, fmtUSD, loggedOnDay, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
 import { applyAll, applyFix, type Fix, type Problem } from "@/review"
 
 export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" | "long"; logId?: string }
 
 export type State = {
+  phoneLocked?: boolean // shared, so web, phone and side by side all see the phone locked
   logs: TimeLog[]
   planned: TimeBlock[]
   anchor: number // minutes the test scenarios moved the clock ahead of real time
@@ -22,7 +23,7 @@ export type State = {
 const KEY = "fix-yesterday-v3"
 
 function seed(): State {
-  return { logs: SEED_LOGS, planned: SEED_PLANNED, anchor: 0, dayKey: DAY_KEY, events: [], dismissed: [], locked: [], held: [], countdown: true }
+  return { logs: SEED_LOGS, planned: SEED_PLANNED, anchor: 0, dayKey: DAY_KEY, events: [], dismissed: [], locked: [], held: [], countdown: true, phoneLocked: false }
 }
 
 function load(): State {
@@ -266,6 +267,41 @@ export const actions = {
   },
   deleteLog(id: string) {
     setState((s) => ({ ...s, logs: s.logs.filter((l) => l.id !== id) }))
+  },
+  lockPhone(on: boolean) {
+    setState((s) => ({ ...s, phoneLocked: on }))
+  },
+  // Test setups. Each one starts from the brief, so the test shows the same thing every time.
+  testOffline() {
+    actions.reset()
+    actions.updateLog("l3", { end: at(1, 17) }) // fixed on web: stopped at 5:00 PM, from the plan
+    actions.phoneReconnects()
+  },
+  testLockedEdit() {
+    actions.reset()
+    const n = Math.floor(nowValue())
+    actions.acceptAll(1, n)
+    actions.lockDay(1, `Yesterday fixed on web. ${fmtDuration(loggedOnDay(state.logs, 1, n))} for KK, ${fmtUSD(earnedOnDay(state.logs, 1, n))}.`)
+    actions.addLog({ description: "", projectId: "kka", start: at(1, 13, 30), end: at(1, 14, 30), billable: true, device: "laptop" })
+  },
+  testLongRun() {
+    actions.reset()
+    const l3 = state.logs.find((l) => l.id === "l3")!
+    actions.travel(Math.max(0, l3.start + 24 * 60 + 5 - nowValue()))
+  },
+  testWebFix() {
+    actions.reset()
+    actions.lockPhone(true)
+    setTimeout(() => {
+      const n = Math.floor(nowValue())
+      actions.acceptAll(1, n)
+      actions.lockDay(1, `Yesterday fixed on web. ${fmtDuration(loggedOnDay(state.logs, 1, n))} for KK, ${fmtUSD(earnedOnDay(state.logs, 1, n))}.`)
+    }, 800)
+  },
+  testCountdown(device: "laptop" | "phone") {
+    const n = nowValue()
+    actions.startTimer({ description: "Call with KK", projectId: "kka", billable: true, limit: n + 0.5 }, n, device)
+    if (device === "phone") actions.lockPhone(true)
   },
   reset() {
     state = seed()
