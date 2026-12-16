@@ -1,11 +1,12 @@
 import * as React from "react"
-import { AlertTriangle, Bell, Briefcase, Check, ChevronDown, Clock, Copy, Lock, MoreHorizontal, Plus, Smartphone, Sparkles, Undo2, UserRound, X } from "lucide-react"
+import { AlertTriangle, Briefcase, Check, ChevronDown, Clock, Copy, Lock, MoreHorizontal, Plus, Smartphone, Sparkles, Undo2, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { DAYS, TODAY, dayOf, YESTERDAY, at, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
+import { DAYS, TODAY, YESTERDAY, at, dayOf, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
 import { applyAll, defaultFix, effectOf, findProblems, signed, titleOf, whyOf, type Fix, type Problem } from "@/review"
 import { actions, useNow, useStore } from "@/store"
-import { focusOn, setUI, useUI } from "@/ui"
+import { SyncConflictCard } from "@/components/sync-conflict"
+import { focusOn, openScenariosSoon, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
 export const dayName = (d: number) => DAYS[d].long
@@ -85,7 +86,7 @@ export function SidePane() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {s.held.length > 0 && (
           <div className="px-5 pt-4">
-            <HeldCard log={s.held[0]} now={today.now} />
+            <SyncConflictCard />
           </div>
         )}
         <DayReview day={YESTERDAY} />
@@ -288,7 +289,11 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
           </p>
         )}
 
-        {p.kind === "noProject" && <p>Add it to Kold Karobar A · KK, from your plan. Its client and $20/h come with it.</p>}
+        {p.kind === "noProject" && (
+          <p>
+            Add it to Kold Karobar A · KK{r.s.planned.some((b) => dayOf(b.start) === dayOf(p.start)) ? ", from your plan" : ", your only client"}. Its client and $20/h come with it.
+          </p>
+        )}
         {p.kind === "over24" && <p>Fix the problems above and this goes away.</p>}
 
         {effect && (
@@ -349,6 +354,7 @@ function AllClear({ day }: { day: number }) {
         onClick={() => {
           actions.lockDay(day, `Yesterday fixed on web. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
           toast(`${dayName(day)} locked`, { action: { label: "Undo", onClick: () => actions.unlockDay(day) } })
+          if (day === YESTERDAY) openScenariosSoon()
         }}
         className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--tg-accent)] text-sm font-semibold text-white hover:bg-[#632e5c]"
       >
@@ -393,36 +399,12 @@ function Locked({ day }: { day: number }) {
             aria-label="Count down to the plan end"
           />
         </label>
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Bell className="size-3.5" /> Try it in Test scenarios, "A countdown runs out".
-        </p>
       </div>
 
       <button onClick={() => actions.unlockDay(day)} className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground hover:text-foreground">
         <Undo2 className="size-3.5" /> Reopen {dayName(day)}
       </button>
     </>
-  )
-}
-
-function HeldCard({ log, now }: { log: TimeLog; now: number }) {
-  return (
-    <div className="rounded-lg border border-[#f3c26a] bg-[#fde8c6] p-4 text-sm text-[#694500]">
-      <p className="flex items-center gap-2 font-semibold">
-        <Smartphone className="size-4" /> Your phone had older data
-      </p>
-      <p className="mt-1 text-xs leading-relaxed">
-        It was offline, and still had the timer running from {fmtClock(log.start)} {dayName(dayOf(log.start))}, {fmtDuration(endOf(log, now) - log.start)}. {dayName(dayOf(log.start))} is locked, so we kept your fix.
-      </p>
-      <div className="mt-3 flex gap-2">
-        <button onClick={() => actions.resolveHeld(false)} className="rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white">
-          Keep my fix
-        </button>
-        <button onClick={() => actions.resolveHeld(true)} className="rounded-lg border border-[#d19a22] px-3 py-1.5 text-xs font-medium">
-          Add it anyway
-        </button>
-      </div>
-    </div>
   )
 }
 

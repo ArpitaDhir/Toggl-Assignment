@@ -3,9 +3,12 @@ import { AlertTriangle, BarChart3, Briefcase, Calendar, Check, ChevronDown, Chev
 import { toast } from "sonner"
 
 import { useReview } from "@/components/review-pane"
+import { SyncConflictCard } from "@/components/sync-conflict"
+import { defaultFix, effectOf, signed, titleOf, type Problem } from "@/review"
 
-import { DAY, DAYS, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
-import { actions, nowValue, useNow, useStore } from "@/store"
+import { DAYS, PROJECTS, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
+import { actions, coveredMinutes, nowValue, useNow, useStore } from "@/store"
+import { openScenariosSoon } from "@/ui"
 import { cn } from "@/lib/utils"
 
 // The phone app: a phone-sized screen of the same account. Opens full screen on a real phone.
@@ -46,7 +49,9 @@ export function PhoneApp() {
   const { logs, events } = useStore()
   const now = useNow()
   const review = useReview()
+  const todayReview = useReview(TODAY)
   const [editing, setEditing] = React.useState<string | null>(null)
+  const [sheet, setSheet] = React.useState<string[] | null>(null)
   const [push, setPush] = React.useState<string | null>(null)
   useDeviceEvents((text, kind, id) => {
     if (kind === "nudge") setPush(id)
@@ -108,31 +113,94 @@ export function PhoneApp() {
           </div>
         )}
 
+        {logs.length > 0 && (
+          <div className="mt-4">
+            <SyncConflictCard compact />
+          </div>
+        )}
+
         <p className="mt-5 px-2 text-sm font-bold">YOUR ACTIVITY</p>
         {groups.map((g) => {
-          const items = logs.filter((l) => l.start < (g.day + 1) * DAY && endOf(l, now) > g.day * DAY && dayOf(l.start) === g.day).sort((a, b) => b.start - a.start)
+          const r = g.day === TODAY ? todayReview : review
+          const items = logs.filter((l) => dayOf(l.start) === g.day)
+          const rows = groupLogs(items)
+          const gaps = r.problems.filter((p) => p.kind === "gap")
           return (
             <div key={g.label} className="mt-3">
               <div className="flex items-center gap-2 px-2 pb-2 text-base font-bold">
                 <span>{g.label}</span>
-                {g.day === review.day && review.problems.length > 0 && (
+                {r.problems.length > 0 && (
                   <span className="flex items-center gap-1 rounded-full bg-[#fde8c6] px-2 py-0.5 text-[11px] font-semibold text-[#694500]">
-                    <AlertTriangle className="size-3" /> {review.problems.length} to review
+                    <AlertTriangle className="size-3" /> {r.problems.length} to review
                   </span>
                 )}
-                {g.day === review.day && review.locked && (
+                {r.locked && (
                   <span className="flex items-center gap-1 rounded-full bg-[#d8f0d8] px-2 py-0.5 text-[11px] font-semibold text-[#1e702a]">
                     <Lock className="size-3" /> Locked
                   </span>
                 )}
                 <span className="ml-auto tabular-nums">{fmtDuration(loggedOnDay(logs, g.day, now))}</span>
               </div>
+              {r.problems.length > 1 && (
+                <button
+                  onClick={() => {
+                    const before = actions.acceptAll(g.day, r.now)
+                    toast(`${g.label} fixed`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+                  }}
+                  className="mb-2 flex w-full items-center justify-between rounded-2xl bg-[#131213] px-4 py-2.5 text-sm font-semibold text-white"
+                >
+                  Accept all ({r.problems.filter((p) => defaultFix(p)).length})
+                  <span className="font-normal tabular-nums opacity-80">
+                    {fmtDuration(r.logged)} → {fmtDuration(r.afterLogged)}
+                  </span>
+                </button>
+              )}
               <div className="space-y-2">
-                {items.map((l) => (
-                  <PhoneRow key={l.id} log={l} now={now} onOpen={() => setEditing(l.id)} />
+                {rows.map((row) => {
+                  const flags = r.problems.filter((p) => row.some((l) => touches(p, l.id)))
+                  return (
+                    <PhoneRow
+                      key={row[0].id}
+                      logs={row}
+                      flags={flags}
+                      now={now}
+                      onOpen={() => (row.length > 1 || flags.length ? setSheet(row.map((l) => l.id)) : setEditing(row[0].id))}
+                    />
+                  )
+                })}
+                {gaps.map((p) => p.kind === "gap" && (
+                  <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-[#a84c9d] bg-white/60 px-4 py-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">Planned, nothing logged</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {fmtClock(p.start)} – {fmtClock(p.end)} · {fmtDuration(p.end - p.start)}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const before = actions.fix(p, { kind: "gap" })
+                        toast(`Added ${fmtDuration(p.end - p.start)} from your plan`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+                      }}
+                      className="rounded-full bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Add from plan
+                    </button>
+                  </div>
                 ))}
-                {!items.length && <p className="px-2 text-sm text-muted-foreground">Nothing logged yet</p>}
+                {!rows.length && !gaps.length && <p className="px-2 text-sm text-muted-foreground">Nothing logged yet</p>}
               </div>
+              {g.day === YESTERDAY && !r.locked && r.problems.length === 0 && items.length > 0 && (
+                <button
+                  onClick={() => {
+                    actions.lockDay(g.day, `Yesterday fixed on phone. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
+                    toast("Yesterday locked", { action: { label: "Undo", onClick: () => actions.unlockDay(g.day) } })
+                    openScenariosSoon()
+                  }}
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#d8f0d8] py-3 text-sm font-semibold text-[#1e702a]"
+                >
+                  <Lock className="size-4" /> {DAYS[g.day].long} looks right
+                </button>
+              )}
             </div>
           )
         })}
@@ -179,6 +247,7 @@ export function PhoneApp() {
         })}
       </nav>
 
+      {sheet && <LogsSheet ids={sheet} onEdit={setEditing} onClose={() => setSheet(null)} />}
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
       {pushEvent && <PushNotice text={pushEvent.text} onClose={() => setPush(null)} />}
     </>
@@ -253,26 +322,224 @@ function PushNotice({ text, onClose }: { text: string; onClose: () => void }) {
   )
 }
 
-function PhoneRow({ log, now, onOpen }: { log: TimeLog; now: number; onOpen: () => void }) {
+// Toggl groups logs with the same description and project into one row. The running timer stays on its own.
+function groupLogs(items: TimeLog[]) {
+  const map = new Map<string, TimeLog[]>()
+  for (const l of [...items].sort((a, b) => b.start - a.start)) {
+    const key = l.end === null ? `run:${l.id}` : `${l.description}|${l.projectId}`
+    map.set(key, [...(map.get(key) ?? []), l])
+  }
+  return [...map.values()]
+}
+
+function touches(p: Problem, id: string) {
+  if (p.kind === "runaway" || p.kind === "noProject") return p.logId === id
+  if (p.kind === "overlap") return p.a === id || p.b === id
+  return false
+}
+
+const flagWord = (p: Problem) => ({ runaway: "Still running", overlap: "Overlap", gap: "Gap", noProject: "No project", over24: "Over 24h" })[p.kind]
+
+function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Problem[]; now: number; onOpen: () => void }) {
+  const log = logs[0]
   const p = projectOf(log.projectId)
   const running = log.end === null
+  const total = logs.reduce((t, l) => t + endOf(l, now) - l.start, 0)
+  const words = [...new Set(flags.map(flagWord))]
   return (
-    <button onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left">
+    <button onClick={onOpen} className={cn("flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left", flags.length > 0 && "ring-1 ring-[#f3c26a]")}>
+      {logs.length > 1 && (
+        <span className="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums" aria-label={`${logs.length} logs grouped`}>
+          {logs.length}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-medium">{log.description || "No description"}</p>
+        <p className={cn("truncate text-base font-medium", !log.description && "text-muted-foreground")}>{log.description || "No description"}</p>
         <p className="flex items-center gap-1 truncate text-sm" style={{ color: p?.color }}>
-          <Folder className="size-3.5 fill-current" /> {p?.name ?? "No project"}
+          <Folder className="size-3.5 fill-current" /> {p?.name ?? <span className="text-muted-foreground">No project</span>}
           {p && <span className="text-muted-foreground"> · {clientOf(p)?.name}</span>}
         </p>
+        {words.length > 0 && (
+          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[#694500]">
+            <AlertTriangle className="size-3" /> {words.join(" · ")} · tap to review
+          </p>
+        )}
       </div>
       <div className="flex flex-col items-end gap-1.5 text-sm">
         <span className="flex items-center gap-1 font-semibold tabular-nums">
           {log.billable && <DollarSign className="size-4 text-[var(--tg-accent)]" />}
-          {running ? fmtTimer(now - log.start) : fmtDuration(endOf(log, now) - log.start)}
+          {running ? fmtTimer(now - log.start) : fmtDuration(total)}
         </span>
-        <Play className="size-4 fill-current" />
+        {logs.length > 1 ? <ChevronRight className="size-4 text-muted-foreground" /> : <Play className="size-4 fill-current" />}
       </div>
     </button>
+  )
+}
+
+// The drawer behind a row: what's wrong with it, and every log in it, each editable on its own.
+function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: string) => void; onClose: () => void }) {
+  const s = useStore()
+  const now = Math.floor(useNow())
+  const items = s.logs.filter((l) => ids.includes(l.id)).sort((a, b) => a.start - b.start)
+  const yR = useReview(YESTERDAY)
+  const tR = useReview(TODAY)
+  React.useEffect(() => {
+    if (!items.length) onClose()
+  }, [items.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!items.length) return null
+  const problems = [...yR.problems, ...tR.problems].filter((p) => items.some((l) => touches(p, l.id)))
+  const noProject = problems.filter((p) => p.kind === "noProject")
+  const total = items.reduce((t, l) => t + endOf(l, now) - l.start, 0)
+  const head = items[0]
+  const canCombine = items.length > 1 && items.every((l) => l.end !== null)
+  const combined = canCombine ? coveredMinutes(items) : 0
+
+  return (
+    <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/30" onClick={onClose}>
+      <div role="dialog" aria-label="Logs in this row" onClick={(e) => e.stopPropagation()} className="max-h-[85%] overflow-y-auto rounded-t-3xl bg-[#f7f6f6] pb-6">
+        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15" />
+        <div className="flex items-start px-5 pt-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-2xl font-bold tabular-nums">{fmtDuration(total)}</p>
+            <p className="text-sm text-muted-foreground">
+              {items.length > 1 ? `${items.length} logs · ` : ""}
+              {head.description || "No description"} · {projectOf(head.projectId)?.name ?? "No project"}
+            </p>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="grid size-10 place-items-center rounded-full border bg-white">
+            <X className="size-5" />
+          </button>
+        </div>
+
+        {problems.length > 0 && (
+          <div className="mt-3 space-y-2 px-4">
+            <p className="px-1 text-[11px] font-semibold tracking-[0.32px] text-[#694500] uppercase">To review</p>
+            {problems.filter((p) => p.kind !== "noProject" || noProject.length === 1).map((p) => (
+              <SheetProblem key={p.id} p={p} now={now} />
+            ))}
+            {noProject.length > 1 && (
+              <div className="rounded-2xl border border-[#f3c26a] bg-[#fffaf0] px-4 py-3 text-sm">
+                <p className="font-semibold">{noProject.length} logs have no project</p>
+                <p className="text-xs text-[#575456]">So they can't reach a client or a rate. Give each its own project below, or put them all on one.</p>
+                <button
+                  onClick={() => {
+                    const before = s.logs
+                    for (const p of noProject) if (p.kind === "noProject") actions.updateLog(p.logId, { projectId: "kka", billable: true })
+                    toast(`${noProject.length} logs added to Kold Karobar A`, { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
+                  }}
+                  className="mt-2 rounded-full bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  Add all to Kold Karobar A
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <p className="mt-4 px-5 text-[11px] font-semibold tracking-[0.32px] text-muted-foreground uppercase">{items.length > 1 ? "Each log" : "The log"}</p>
+        <div className="mt-2 space-y-2 px-4">
+          {items.map((l) => {
+            const flagged = problems.filter((p) => touches(p, l.id))
+            return (
+              <div key={l.id} className={cn("rounded-2xl bg-white px-4 py-3", flagged.length > 0 && "ring-1 ring-[#f3c26a]")}>
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="flex-1 tabular-nums">
+                    {fmtClock(l.start)} – {l.end === null ? "running" : fmtClock(l.end)}
+                  </span>
+                  <span className="font-semibold tabular-nums">{fmtDuration(endOf(l, now) - l.start)}</span>
+                </div>
+                {flagged.length > 0 && (
+                  <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-[#694500]">
+                    <AlertTriangle className="size-3" /> {[...new Set(flagged.map(flagWord))].join(" · ")}
+                  </p>
+                )}
+                <div className="mt-2 flex items-center gap-2">
+                  <label className="sr-only" htmlFor={`proj-${l.id}`}>
+                    Project for {fmtClock(l.start)} log
+                  </label>
+                  <select
+                    id={`proj-${l.id}`}
+                    value={l.projectId ?? ""}
+                    onChange={(e) => {
+                      const projectId = e.target.value || null
+                      const proj = projectOf(projectId)
+                      actions.updateLog(l.id, { projectId, billable: proj?.rate ? true : l.billable })
+                    }}
+                    className="min-w-0 flex-1 rounded-xl border bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">No project</option>
+                    {PROJECTS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {clientOf(p)?.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button onClick={() => onEdit(l.id)} className="rounded-xl border bg-white px-3 py-2 text-sm font-medium">
+                    Edit
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {canCombine && (
+          <div className="mt-4 px-4">
+            <button
+              onClick={() => {
+                const before = actions.combineLogs(items.map((l) => l.id))
+                toast(`Combined into one log, ${fmtDuration(combined)}`, { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
+                onClose()
+              }}
+              className="w-full rounded-2xl border bg-white py-3 text-sm font-semibold"
+            >
+              Combine into one log, {fmtDuration(combined)}
+            </button>
+            <p className="mt-1.5 text-center text-xs text-muted-foreground">
+              Starts at {fmtClock(items[0].start)}.{combined < total ? ` Time logged twice counts once, so ${fmtDuration(total)} becomes ${fmtDuration(combined)}.` : " Keeps the total."}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SheetProblem({ p, now }: { p: Problem; now: number }) {
+  const s = useStore()
+  const fix = defaultFix(p)
+  const effect = fix ? effectOf(s.logs, p, fix, now) : null
+  const detail =
+    p.kind === "runaway"
+      ? `Started ${fmtClock(p.start)} ${DAYS[dayOf(p.start)].long}.${p.planEnd ? ` Your plan ended at ${fmtClock(p.planEnd)}.` : ""}`
+      : p.kind === "overlap"
+        ? `${fmtClock(p.from)} – ${fmtClock(p.to)} is logged twice.`
+        : p.kind === "noProject"
+          ? "No project, so it can't reach a client or a rate. Pick one below, or:"
+          : ""
+  const cta = fix?.kind === "runaway" ? `Stop at ${fmtClock(fix.end)}` : fix?.kind === "overlap" ? "Count it once" : fix?.kind === "noProject" ? `Add to ${projectOf(fix.projectId)?.name}` : null
+  return (
+    <div className="rounded-2xl border border-[#f3c26a] bg-[#fffaf0] px-4 py-3 text-sm">
+      <p className="font-semibold">{titleOf(p)}</p>
+      {detail && <p className="text-xs text-[#575456]">{detail}</p>}
+      {fix && cta && (
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            onClick={() => {
+              const before = actions.fix(p, fix)
+              toast(cta, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+            }}
+            className="rounded-full bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            {cta}
+          </button>
+          {effect && (effect.minutes !== 0 || effect.money !== 0) && <span className="text-xs text-[#575456] tabular-nums">{signed(effect.minutes, effect.money)}</span>}
+          <button onClick={() => actions.dismiss(p.id)} className="ml-auto text-xs text-[#575456] underline">
+            Leave it
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 

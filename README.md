@@ -43,12 +43,13 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 ## Try it
 
 1. Open [/both](https://toggl-assignment-pi.vercel.app/both) for web and phone side by side.
-2. Look at Tuesday. Read the banner and the day header.
+2. Look at yesterday. Read the banner and the day header.
 3. Open the review. Tap each card to see the problem on the calendar.
 4. Fix each one with ✓, or tap "Accept all".
-5. Tap "Tuesday looks right". Watch the phone.
-6. Open **Test scenarios** in the dark bar at the bottom. Each one says what it tests: the brief as it is, the phone missing the fix, a countdown running out, a timer passing 24 hours.
-7. Reset in the bottom bar starts again. The bar also switches between the web and mobile prototypes, and shows the time. The prototype runs on your real clock: yesterday is always the brief's day, and the forgotten timer started at 4:30 PM yesterday.
+5. Tap "[Yesterday] looks right". Watch the phone.
+6. Lock yesterday and **Test scenarios** open: quick blank taps, the phone coming back online with an old timer, a countdown running out, a timer passing 24 hours. They also open from the dark bar at the bottom.
+7. On the phone, logs with the same description and project group into one row, like Toggl. A row with a problem is flagged. Tap it to fix it, give each log its own project, or combine them.
+8. Reset in the bottom bar starts again. The bar also switches between the web and mobile prototypes, and shows the time. The prototype runs on your real clock: yesterday is always the brief's day, and the forgotten timer started at 4:30 PM yesterday.
 
 Routes. `/` is the web app. `/phone` is the phone app, full screen on a real phone. `/both` shows both. Web and phone share state, so a change in one shows in the other, even in two tabs.
 

@@ -1,43 +1,46 @@
 import * as React from "react"
-import { ArrowUpRight, ChevronUp, Clock, FlaskConical, RotateCcw } from "lucide-react"
+import { ArrowUpRight, Clock, FlaskConical, RotateCcw, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { DAYS, dayOf, fmtClock } from "@/data"
 import { navigate } from "@/router"
 import { actions, nowValue, useNow, useStore } from "@/store"
+import { setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
-type Scenario = { title: string; what: string; how: string; cta: string; run: () => void }
+type Scenario = { title: string; what: string; how: string; cta: string; ready: boolean; run: () => void }
 
 function useScenarios(): Scenario[] {
   const { logs, locked } = useStore()
-  const runaway = logs.find((l) => l.end === null && dayOf(l.start) === 1)
-  const tuesdayLocked = locked.some((x) => x.day === 1)
   const Y = DAYS[1].long
   const now = Math.floor(useNow())
+  const seedTimer = logs.find((l) => l.id === "l3")
+  const runaway = seedTimer?.end === null ? seedTimer : undefined
+  const yLocked = locked.some((x) => x.day === 1)
   const over24 = runaway ? Math.max(0, runaway.start + 24 * 60 + 5 - now) : 0
   const jump = over24 >= 60 ? `${Math.floor(over24 / 60)}h${over24 % 60 ? ` ${over24 % 60}m` : ""}` : `${over24}m`
   return [
     {
-      title: "The brief, as it is",
-      what: `Yesterday, ${Y}, as the brief describes it. Today runs on your real time.`,
-      how: "Starts over. Your changes are cleared.",
-      cta: "Reset",
+      title: "Quick taps with no project",
+      what: "Adds three blank logs to today, 1m, 3m and 2m, like timers started by accident on the phone.",
+      how: "Web flags them in the review. The phone groups them into one row of 6m, flagged. Open it to give each one a project, or combine them.",
+      cta: "Add blank logs",
+      ready: true,
       run: () => {
-        actions.reset()
-        toast("Back to the brief")
+        actions.addBlankLogs(nowValue())
+        toast("Three blank logs added to today")
       },
     },
     {
-      title: "The phone missed the fix",
-      what: `The phone was offline all night and still has ${Y}'s timer running. It comes back online now and syncs.`,
-      how: tuesdayLocked
-        ? `${Y} is locked, so the review should keep your fix and ask.`
-        : `${Y} isn't locked, so watch it create an all-night overlap. Try again after "${Y} looks right".`,
-      cta: "Bring the phone online",
+      title: "The phone was offline",
+      what: `The phone lost signal at 4:30 PM ${Y} with the timer running. You fixed the timer on web. Now the phone reconnects, still thinking it runs.`,
+      how: seedTimer?.end === null
+        ? "Fix the forgotten timer on web first, so there's something to disagree about."
+        : `Both devices show what each one has, and ask which is right.${yLocked ? ` ${Y} is locked, so web stays until you pick.` : ""}`,
+      cta: "Reconnect the phone",
+      ready: seedTimer?.end != null,
       run: () => {
-        actions.phoneWasOffline(nowValue())
-        toast("The phone came back online and synced")
+        if (actions.phoneReconnects()) toast("The phone came back online")
       },
     },
     {
@@ -45,70 +48,119 @@ function useScenarios(): Scenario[] {
       what: "Starts a 30 min countdown for KK, then moves the clock 30 min ahead.",
       how: "Web shows \"Time's up\" with Stop, and the phone gets a lock-screen alert. Toggl today goes into minus time with no alert.",
       cta: "Run it",
+      ready: true,
       run: () => {
-        const now = Math.floor(nowValue())
-        actions.startTimer({ description: "Call with KK", projectId: "kka", billable: true, limit: now + 30 }, now)
+        const n = Math.floor(nowValue())
+        actions.startTimer({ description: "Call with KK", projectId: "kka", billable: true, limit: n + 30 }, n)
         actions.travel(31)
         toast("Countdown started, clock moved 30 min ahead")
       },
     },
     {
       title: "A timer runs past 24 hours",
-      what: over24 > 0 ? `Moves the clock ${jump} ahead, so ${Y}'s forgotten timer passes 24 hours.` : `${Y}'s forgotten timer has already passed 24 hours in real time.`,
+      what: !runaway ? `Moves the clock ahead until ${Y}'s forgotten timer passes 24 hours.` : over24 > 0 ? `Moves the clock ${jump} ahead, so ${Y}'s forgotten timer passes 24 hours.` : `${Y}'s forgotten timer has already passed 24 hours.`,
       how: runaway ? "Watch the alert under the timer and the day header." : `Needs ${Y}'s timer still running. Reset first.`,
-      cta: over24 > 0 ? `Move ${jump} ahead` : "Show it",
+      cta: !runaway ? "Move ahead" : over24 > 0 ? `Move ${jump} ahead` : "Show it",
+      ready: !!runaway,
       run: () => {
         if (over24 > 0) actions.travel(over24)
         toast(over24 > 0 ? `Clock moved ${jump} ahead` : "It's already over 24 hours")
       },
     },
+    {
+      title: "Start over",
+      what: `Back to the brief: ${Y} as it was, on your real clock.`,
+      how: "Your changes are cleared on web and phone.",
+      cta: "Reset",
+      ready: true,
+      run: () => {
+        actions.reset()
+        toast("Back to the brief")
+      },
+    },
   ]
 }
 
-// A bar under the prototype, outside the product: switch between web and mobile, and run test scenarios.
-export function ProtoBar({ where }: { where: "web" | "mobile" | "both" }) {
-  const now = useNow()
-  const moved = useStore().anchor > 0
-  const [open, setOpen] = React.useState(false)
+// Outside the product: opens once the main flow is done, and from the bar any time.
+function ScenariosModal() {
+  const ui = useUI()
+  const { locked } = useStore()
   const scenarios = useScenarios()
-  const other = where === "mobile" ? { to: "/", label: "Open the web prototype" } : where === "web" ? { to: "/phone", label: "Open the mobile prototype" } : null
-
+  const close = () => setUI({ scenarios: false })
+  const done = locked.some((x) => x.day === 1)
+  React.useEffect(() => {
+    if (!ui.scenarios) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close()
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [ui.scenarios])
+  if (!ui.scenarios) return null
   return (
-    <div className="relative z-40 shrink-0 bg-[#1c1a1c] text-white">
-      {open && (
-        <div className="absolute right-3 bottom-full mb-2 w-[min(440px,calc(100vw-24px))] rounded-xl bg-white p-2 text-[#131213] shadow-2xl">
-          <p className="px-2 pt-1 pb-2 text-[11px] font-semibold tracking-[0.32px] text-[#575456] uppercase">Test scenarios</p>
-          {scenarios.map((s, i) => (
-            <div key={s.title} className="flex items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-[#f5f5f5]">
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#f6e5f3] text-[11px] font-semibold text-[#a84c9d]">{i + 1}</span>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={close}>
+      <div role="dialog" aria-modal="true" aria-labelledby="scenarios-title" onClick={(e) => e.stopPropagation()} className="w-[min(560px,100%)] rounded-2xl bg-white p-6 text-[#131213] shadow-2xl">
+        <div className="flex items-start gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f6e5f3] text-[#a84c9d]">
+            <FlaskConical className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p id="scenarios-title" className="text-lg font-semibold">
+              {done ? "Main flow done. Now try to break it." : "Test scenarios"}
+            </p>
+            <p className="text-sm text-[#575456]">
+              {done ? "Yesterday is fixed and locked. These are the cases that usually undo a fix." : "The cases that usually undo a fix. Best tried after fixing yesterday."}
+            </p>
+          </div>
+          <button onClick={close} aria-label="Close" className="grid size-8 place-items-center rounded-md text-[#575456] hover:bg-[#f5f5f5]">
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="mt-4 divide-y divide-[#e9e8e8]">
+          {scenarios.map((s) => (
+            <div key={s.title} className="flex items-start gap-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{s.title}</p>
                 <p className="text-xs text-[#575456]">{s.what}</p>
-                <p className="mt-0.5 text-xs text-[#575456]">{s.how}</p>
+                <p className="mt-1 text-xs text-[#575456]">{s.how}</p>
               </div>
               <button
+                disabled={!s.ready}
                 onClick={() => {
                   s.run()
-                  setOpen(false)
+                  close()
                 }}
-                className="shrink-0 rounded-lg bg-[#a84c9d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#632e5c]"
+                className="shrink-0 rounded-lg bg-[#a84c9d] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#632e5c] disabled:bg-[#e9e8e8] disabled:text-[#b3b0b2]"
               >
                 {s.cta}
               </button>
             </div>
           ))}
         </div>
-      )}
+        <p className="mt-2 text-xs text-[#575456]">Open these again from Test scenarios in the bar at the bottom.</p>
+      </div>
+    </div>
+  )
+}
+
+// A bar under the prototype, outside the product: switch between web and mobile, and open the test scenarios.
+export function ProtoBar({ where }: { where: "web" | "mobile" | "both" }) {
+  const now = useNow()
+  const moved = useStore().anchor > 0
+  const other = where === "mobile" ? { to: "/", label: "Open the web prototype" } : where === "web" ? { to: "/phone", label: "Open the mobile prototype" } : null
+
+  return (
+    <div className="relative z-40 shrink-0 bg-[#1c1a1c] text-white">
+      <ScenariosModal />
       <div className={cn("flex items-center gap-3 px-4 py-2 text-xs", where === "mobile" && "flex-wrap justify-center")}>
         <span className="font-semibold">
           Toggl assignment · {where === "web" ? "Web" : where === "mobile" ? "Mobile" : "Web and mobile"} prototype
         </span>
         <span className="flex items-center gap-1.5 text-white/70">
-          <Clock className="size-3.5" /> {moved ? "Prototype time" : "Now"} {DAYS[dayOf(now)].label}, {fmtClock(now)}{moved ? " (moved ahead)" : ""}
+          <Clock className="size-3.5" /> {moved ? "Prototype time" : "Now"} {DAYS[dayOf(now)].label}, {fmtClock(now)}
+          {moved ? " (moved ahead)" : ""}
         </span>
         <div className={cn("flex items-center gap-2", where !== "mobile" && "ml-auto")}>
-          <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1.5 font-medium hover:bg-white/20">
-            <FlaskConical className="size-3.5" /> Test scenarios <ChevronUp className={cn("size-3.5 transition-transform", !open && "rotate-180")} />
+          <button onClick={() => setUI({ scenarios: true })} className="flex items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1.5 font-medium hover:bg-white/20">
+            <FlaskConical className="size-3.5" /> Test scenarios
           </button>
           <button onClick={() => actions.reset()} className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-white/80 hover:bg-white/10" aria-label="Reset to the brief">
             <RotateCcw className="size-3.5" /> Reset

@@ -2,7 +2,7 @@
 // open in two tabs or side by side, stay in sync live.
 import * as React from "react"
 
-import { DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, at, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
+import { DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
 import { applyAll, applyFix, type Fix, type Problem } from "@/review"
 
 export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" }
@@ -98,6 +98,19 @@ export function getState() {
   return state
 }
 
+// Minutes covered by these logs, counting overlaps once
+export function coveredMinutes(logs: TimeLog[]) {
+  let total = 0
+  let reach = -Infinity
+  for (const l of [...logs].sort((a, b) => a.start - b.start)) {
+    const end = l.end as number
+    if (end <= reach) continue
+    total += end - Math.max(l.start, reach)
+    reach = end
+  }
+  return total
+}
+
 export const actions = {
   fix(p: Problem, f: Fix) {
     const before = { logs: state.logs, dismissed: state.dismissed }
@@ -153,18 +166,51 @@ export const actions = {
   unlockDay(day: number) {
     setState((s) => ({ ...s, locked: s.locked.filter((x) => x.day !== day) }))
   },
-  // The phone was offline all night. It still thinks the timer is running, and syncs that now.
-  phoneWasOffline(now: number) {
+  // The phone lost signal with yesterday's timer running. Web has since stopped it.
+  // The phone reconnects still thinking it runs. Web and phone now disagree: hold the phone's copy and ask.
+  phoneReconnects() {
+    const web = state.logs.find((l) => l.id === "l3")
+    if (!web || web.end === null) return false
+    setState((s) => ({ ...s, held: [{ ...web, end: null }], events: [...s.events, ev("Your phone and web disagree about yesterday's timer", "both", "held")] }))
+    return true
+  },
+  // usePhone: the phone was right, the timer is still running. Otherwise web's stop stands.
+  resolveHeld(usePhone: boolean) {
     setState((s) => {
-      const stale: TimeLog = { id: `offline-${Date.now()}`, description: "", projectId: "kka", start: at(1, 16, 30), end: Math.floor(now), billable: true, device: "phone" }
-      if (s.locked.some((x) => x.day === 1)) {
-        return { ...s, held: [stale], events: [...s.events, ev("Your phone had older data. We kept your fix.", "both", "held")] }
+      const phone = s.held[0]
+      if (!usePhone || !phone) return { ...s, held: [] }
+      return {
+        ...s,
+        held: [],
+        logs: s.logs.map((l) => (l.id === phone.id ? { ...l, end: null } : l.end === null ? { ...l, end: Math.floor(nowValue()) } : l)),
+        locked: s.locked.filter((x) => x.day !== dayOf(phone.start)),
       }
-      return { ...s, logs: [...s.logs, stale], events: [...s.events, ev("Your phone synced a timer that ran all night", "web")] }
     })
   },
-  resolveHeld(keep: boolean) {
-    setState((s) => ({ ...s, logs: keep ? [...s.logs, ...s.held] : s.logs, held: [] }))
+  // Quick taps with no project: what a phone timer started by accident looks like
+  addBlankLogs(now: number) {
+    const end = Math.floor(now)
+    const dayStart = dayOf(end) * 1440
+    const sizes = [1, 3, 2]
+    let cursor = Math.max(dayStart, end - 12)
+    const made: TimeLog[] = sizes.map((m, i) => {
+      const l: TimeLog = { id: `blank-${Date.now()}-${i}`, description: "", projectId: null, start: cursor, end: cursor + m, billable: false, device: "phone" }
+      cursor += m + 2
+      return l
+    })
+    setState((s) => ({ ...s, logs: [...s.logs, ...made] }))
+  },
+  // Merge logs into one. Time covered twice counts once.
+  combineLogs(ids: string[]) {
+    const before = state.logs
+    setState((s) => {
+      const group = s.logs.filter((l) => ids.includes(l.id) && l.end !== null).sort((a, b) => a.start - b.start)
+      if (group.length < 2) return s
+      const total = coveredMinutes(group)
+      const merged: TimeLog = { ...group[0], id: `merged-${Date.now()}`, end: group[0].start + total }
+      return { ...s, logs: [...s.logs.filter((l) => !ids.includes(l.id)), merged] }
+    })
+    return before
   },
   setCountdown(on: boolean) {
     setState((s) => ({ ...s, countdown: on }))

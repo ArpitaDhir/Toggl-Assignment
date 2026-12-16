@@ -113,7 +113,7 @@ export function applyFix(logs: TimeLog[], p: Problem, f: Fix): TimeLog[] {
     seq += 1
     return [...logs, { id: `plan-${p.start}-${seq}`, description: "", projectId: p.projectId, start: p.start, end: p.end, billable: true, device: "laptop", fromPlan: true }]
   }
-  if (p.kind === "noProject" && f.kind === "noProject") return logs.map((l) => (l.id === p.logId ? { ...l, projectId: f.projectId } : l))
+  if (p.kind === "noProject" && f.kind === "noProject") return logs.map((l) => (l.id === p.logId ? { ...l, projectId: f.projectId, billable: projectOf(f.projectId)?.rate ? true : l.billable } : l))
   return logs
 }
 

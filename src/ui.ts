@@ -5,9 +5,10 @@ type UI = {
   paneOpen: boolean
   focus: { id: string; start: number; end: number; at: number } | null
   openLogId: string | null // a log whose edit popover should open, e.g. one just added
+  scenarios: boolean // the test scenarios modal, outside the product
 }
 
-let ui: UI = { paneOpen: true, focus: null, openLogId: null }
+let ui: UI = { paneOpen: true, focus: null, openLogId: null, scenarios: false }
 const listeners = new Set<() => void>()
 
 export function setUI(patch: Partial<UI>) {
@@ -28,4 +29,9 @@ export function useUI() {
 // Zoom the calendar to a problem. Works for tiny logs and ones near midnight.
 export function focusOn(id: string, start: number, end: number) {
   setUI({ focus: { id, start, end, at: Date.now() } })
+}
+
+// After the main flow: open the test scenarios a moment later, in this tab only
+export function openScenariosSoon() {
+  setTimeout(() => setUI({ scenarios: true }), 1200)
 }
