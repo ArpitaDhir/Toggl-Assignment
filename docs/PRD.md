@@ -78,14 +78,14 @@ Four changes, each tied to the brief.
 
 1. **Day header.** Logged, planned and earned. "18h 20m logged · 4h planned · $366 earned". Warns past 24h.
 2. **Banner.** "Yesterday needs a look" replaces "Back at it?".
-3. **Review in the side pane.** Opens by itself, with a count on its toggle. One card per problem. Each card scrolls and zooms the calendar to the problem.
+3. **Review in the side pane.** Opens by itself, with a count on its toggle. One card per problem. Clicking a card scrolls and zooms the calendar to the problem. Hovering never moves the calendar. "Review it" on the long-timer alert jumps to that card.
 4. **Runaway timer.** STOP takes a date. Pre-filled 17:00 Tuesday, from the plan. Last activity is the other option. Any time can be typed.
 5. **Overlap.** "20 min counted twice, $6.67". The 20 min counts once, whichever log is trimmed.
 6. **Empty plan.** A dashed log from the plan. Drag its edges. ✕ leaves it empty.
 7. **No project.** Suggest the project from the plan, its client and rate come with it. Or create one in the pane.
 8. **Accept all.** Uses 17:00 for the timer. Shows "18h 20m becomes 4h, $80" before the tap.
 9. **Why?** Toggl AI explains a flag, using the rule that found it.
-10. **"Tuesday looks right".** Locks the day. Undo reopens it.
+10. **"Tuesday looks right".** Locks the day. The card folds into a Locked chip in the header line. Undo or Reopen opens it again.
 11. **Phone.** The timer stops within 5 seconds and the phone says what changed on web.
 12. **Groups.** Groups stay, blank ones too. A group with a problem is flagged and says what's wrong. Its drawer lists each log with its own times, project picker and Edit. "Combine into one log" merges them, and time logged twice counts once.
 13. **Billable with no rate.** Turning $ on says "No rate yet. Pick a project".

@@ -3,9 +3,9 @@ import { AlertTriangle, CalendarDays, CalendarRange, Check, ChevronDown, Chevron
 import { toast } from "sonner"
 
 import { LogPopover } from "@/components/log-popover"
-import { useReview, useReviewCount } from "@/components/review-pane"
-import { defaultFix, titleOf, type Problem } from "@/review"
-import { actions } from "@/store"
+import { fixedText, leftText, useReview, useReviewCount } from "@/components/review-pane"
+import { defaultFix, effectOf, titleOf, type Problem } from "@/review"
+import { actions, getState, nowValue } from "@/store"
 import { setUI, useUI } from "@/ui"
 import { WEEK_NO, YESTERDAY } from "@/data"
 import {
@@ -434,8 +434,9 @@ function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number;
           <button
             aria-label="Accept fix"
             onClick={() => {
+              const text = fixedText(p, fix, effectOf(getState().logs, p, fix, nowValue()))
               const before = actions.fix(p, fix)
-              toast(`${titleOf(p)} fixed`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+              toast(text, { action: { label: "Undo", onClick: () => actions.restore(before) } })
             }}
             className="grid size-5 place-items-center rounded border border-[var(--tg-success-stroke)] bg-[var(--tg-success-bg)] text-[var(--tg-success-fg)]"
           >
@@ -445,7 +446,7 @@ function Ghost({ p, dayStart, hourPx, focused }: { p: Problem; dayStart: number;
             aria-label="Leave it"
             onClick={() => {
               const before = actions.dismiss(p.id)
-              toast("Left as it is", { action: { label: "Undo", onClick: () => actions.restore(before) } })
+              toast(leftText(p), { action: { label: "Undo", onClick: () => actions.restore(before) } })
             }}
             className="grid size-5 place-items-center rounded border bg-white text-foreground"
           >

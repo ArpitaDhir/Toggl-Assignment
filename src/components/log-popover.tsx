@@ -120,7 +120,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
               onClick={() => {
                 actions.startTimer({ description: log.description, projectId: log.projectId, billable: log.billable }, nowValue())
                 onClose()
-                toast("Timer started")
+                toast("Continuing it as a new timer.")
               }}
               className="grid size-7 place-items-center rounded-full bg-[var(--tg-accent)] text-white"
             >
@@ -261,7 +261,7 @@ function Editor({ log, onClose }: { log: TimeLog; onClose: () => void }) {
             const before = logs
             actions.deleteLog(log.id)
             onClose()
-            toast("Time log deleted", { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
+            toast("Time log deleted.", { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
           }}
           className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-[var(--tg-stop)]"
         >

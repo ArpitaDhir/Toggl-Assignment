@@ -4,7 +4,8 @@ import { toast } from "sonner"
 
 import { DAY, DAYS, PROJECTS, clientOf, dayOf, fmtClock, fmtDuration, fmtTimer, projectOf } from "@/data"
 import { actions, nowValue, useNow, useStore } from "@/store"
-import { setUI } from "@/ui"
+import { focusOn, setUI } from "@/ui"
+import { stopWithToast } from "@/lib/stop"
 import { cn } from "@/lib/utils"
 
 const toHHMM = (min: number) => {
@@ -58,7 +59,9 @@ export function TimerBar() {
     const limit = mode === "down" ? (plan ? plan.end : startAt + limitMin) : null
     actions.startTimer({ ...draft, limit, start: startAt }, nowValue())
     setDraft({ description: "", projectId: null, billable: false })
-    toast(running ? "Previous timer stopped. New timer started" : `Timer started at ${fmtClock(startAt)}`)
+    // Starting now is visible on its own. Say so only when something else changed too.
+    if (running) toast(`Stopped the last timer, ${fmtDuration(startAt - running.start)} logged. New timer started.`)
+    else if (at !== undefined) toast(`Timer started from ${fmtClock(startAt)}.`)
   }
 
   return (
@@ -187,8 +190,7 @@ export function TimerBar() {
             <button
               aria-label="Stop timer"
               onClick={() => {
-                actions.stopTimer(running.id, Math.floor(nowValue()), "web")
-                toast("Timer stopped")
+                stopWithToast(running.id, nowValue())
               }}
               className="grid size-11 place-items-center rounded-full bg-[var(--tg-stop)] text-white hover:brightness-95"
             >
@@ -214,8 +216,7 @@ export function TimerBar() {
           <span className="ml-auto flex gap-2">
             <button
               onClick={() => {
-                actions.stopTimer(running.id, running.limit!, "web")
-                toast(`Stopped at ${fmtClock(running.limit!)}`)
+                stopWithToast(running.id, running.limit!)
               }}
               className="rounded-lg bg-[var(--tg-stop-ink)] px-3 py-1.5 text-xs font-semibold text-white"
             >
@@ -234,7 +235,15 @@ export function TimerBar() {
           <span className="min-w-0 truncate">
             Started {DAYS[dayOf(running.start)].long} at {fmtClock(running.start)} on your {running.device === "phone" ? "phone" : "laptop"}. Did you forget it?
           </span>
-          <button onClick={() => setUI({ paneOpen: true })} className="ml-auto shrink-0 rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white">
+          <button
+            onClick={() => {
+              // Open the review and take you to this timer's card and its place on the calendar
+              setUI({ paneOpen: true })
+              const plan = planned.find((b) => running.start >= b.start && running.start < b.end)
+              focusOn(`runaway:${running.id}`, running.start, plan?.end ?? running.start + 60)
+            }}
+            className="ml-auto shrink-0 rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white"
+          >
             Review it
           </button>
         </div>

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { AlertTriangle, Briefcase, Check, ChevronDown, Clock, Copy, Lock, MoreHorizontal, Plus, Smartphone, Sparkles, Undo2, UserRound, X } from "lucide-react"
+import { AlertTriangle, Briefcase, Check, ChevronDown, Clock, Copy, Lock, MoreHorizontal, Plus, Sparkles, Undo2, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { DAYS, TODAY, YESTERDAY, at, dayOf, earnedOnDay, endOf, fmtClock, fmtDuration, fmtUSD, loggedOnDay, plannedOnDay, projectOf, type TimeLog } from "@/data"
@@ -41,6 +41,17 @@ export function useReviewCount() {
   return y.problems.length + t.problems.length
 }
 
+// What a fix did, in the words of the fix. Used by the card, the calendar and the phone.
+export function fixedText(p: Problem, f: Fix, effect: { minutes: number; money: number } | null) {
+  const delta = effect && (effect.minutes || effect.money) ? ` ${signed(effect.minutes, effect.money)}.` : ""
+  if (f.kind === "runaway") return `Timer ended at ${fmtClock(f.end)} ${dayName(dayOf(f.end))}.${delta}`
+  if (f.kind === "overlap") return `Overlap counted once.${delta}`
+  if (f.kind === "gap" && p.kind === "gap") return `Added ${fmtDuration(p.end - p.start)} from your plan.${delta}`
+  if (f.kind === "noProject") return `Added to ${projectOf(f.projectId)?.name ?? "the project"}.${delta}`
+  return `${titleOf(p)} fixed.`
+}
+export const leftText = (p: Problem) => (p.kind === "gap" ? "Left empty. Toggl won't flag it again." : "Left as it is. Toggl won't flag it again.")
+
 function undoToast(message: string, before: ReturnType<typeof actions.fix>) {
   toast(message, { action: { label: "Undo", onClick: () => actions.restore(before) } })
 }
@@ -49,17 +60,7 @@ function undoToast(message: string, before: ReturnType<typeof actions.fix>) {
 export function DayBanner() {
   const r = useReview(YESTERDAY)
   const ui = useUI()
-  if (r.locked) {
-    return (
-      <div className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[var(--tg-success-bg)] px-4 py-2.5 text-sm text-[var(--tg-success-fg)]">
-        <Lock className="size-4 shrink-0" />
-        <span className="font-semibold">{dayName(r.day)} looks right.</span>
-        <span className="tabular-nums">
-          {fmtDuration(r.logged)} logged · {fmtUSD(r.earned)} for KK · locked
-        </span>
-      </div>
-    )
-  }
+  if (r.locked) return null
   if (!r.problems.length) return null
   return (
     <div role="status" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[var(--tg-warn-bg)] px-4 py-2.5 text-sm text-[var(--tg-warn-fg)]">
@@ -113,8 +114,15 @@ function DayReview({ day }: { day: number }) {
           <h2 className="mt-1 text-lg font-semibold">
             {dayName(day)}, {DAYS[day].month} {DAYS[day].date}
           </h2>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {fmtDuration(r.logged)} logged · {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
+            <span>
+              {fmtDuration(r.logged)} logged · {fmtDuration(r.planned)} planned · {fmtUSD(r.earned)} earned
+            </span>
+            {r.locked && (
+              <span className="flex animate-in items-center gap-1 rounded-full bg-[var(--tg-success-bg)] px-2 py-0.5 font-semibold text-[var(--tg-success-fg)] duration-500 fade-in zoom-in-95">
+                <Lock className="size-3" aria-hidden /> Locked
+              </span>
+            )}
           </p>
         </button>
         {day === YESTERDAY && (
@@ -159,7 +167,7 @@ function AcceptAll({ day }: { day: number }) {
     <button
       onClick={() => {
         const before = actions.acceptAll(day, r.now)
-        undoToast(`Accepted ${r.problems.length} fixes`, before)
+        undoToast(`${r.problems.length} fixes accepted. ${dayName(day)} is now ${fmtDuration(r.afterLogged)}, ${fmtUSD(r.afterEarned)}.`, before)
       }}
       className="flex w-full items-center gap-3 rounded-full bg-[var(--tg-proto-bar)] py-2 pr-4 pl-4 text-left text-sm text-white hover:bg-[var(--tg-proto-bar-2)]"
     >
@@ -206,6 +214,10 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
   const [endMode, setEndMode] = React.useState<"plan" | "last" | "type">(planEnd ? "plan" : "type")
   const [typed, setTyped] = React.useState(() => toHHMM(p.kind === "runaway" ? (p.planEnd ? p.planEnd + 30 : p.start + 60) : 0))
   const focused = ui.focus?.id === p.id
+  const cardRef = React.useRef<HTMLElement>(null)
+  React.useEffect(() => {
+    if (focused) cardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+  }, [focused, ui.focus?.at])
   const Icon = ICONS[p.kind]
   const typedEnd = (() => {
     const [h, m] = typed.split(":").map(Number)
@@ -225,19 +237,22 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
 
   const accept = () => {
     if (!fix) return
-    undoToast(`${titleOf(p)} fixed`, actions.fix(p, fix))
+    undoToast(fixedText(p, fix, effect), actions.fix(p, fix))
   }
   const dismiss = () => {
-    undoToast(p.kind === "gap" ? "Left empty" : "Left as it is", actions.dismiss(p.id))
+    undoToast(leftText(p), actions.dismiss(p.id))
   }
 
   return (
     <article
-      onMouseEnter={focus}
-      onFocus={focus}
+      ref={cardRef}
+      onClick={(e) => {
+        // Clicking the card shows it on the calendar. Hover and Tab leave the calendar alone.
+        if (!(e.target as HTMLElement).closest("input, label, button:not([data-card-head])")) focus()
+      }}
       className={cn("rounded-lg border bg-background transition-shadow", focused && "border-[var(--tg-accent)] shadow-[0_0_0_3px_#f6e5f3]")}
     >
-      <button onClick={focus} className="flex w-full items-start gap-2.5 px-4 pt-3 text-left">
+      <button data-card-head onClick={focus} aria-label={`${titleOf(p)}. Show it on the calendar`} className="flex w-full items-start gap-2.5 px-4 pt-3 text-left">
         <Icon className="mt-0.5 size-4 shrink-0 text-[var(--tg-error-fg)]" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{titleOf(p)}</span>
@@ -344,8 +359,18 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
 
 function AllClear({ day }: { day: number }) {
   const r = useReview(day)
+  const [locking, setLocking] = React.useState(false)
+  const lock = () => {
+    setLocking(true)
+    // Show it lock, then let the card fold into the header line
+    setTimeout(() => {
+      actions.lockDay(day, `Yesterday fixed on web. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
+      toast(`${dayName(day)} locked. ${fmtDuration(r.logged)}, ${fmtUSD(r.earned)}, ready to bill.`, { action: { label: "Undo", onClick: () => actions.unlockDay(day) } })
+      if (day === YESTERDAY) openScenariosSoon()
+    }, 900)
+  }
   return (
-    <div className="rounded-lg border p-4">
+    <div className={cn("rounded-lg border p-4 transition-opacity delay-300 duration-500", locking && "opacity-0")}>
       <p className="text-sm font-semibold">{dayName(day)} adds up</p>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
         {[
@@ -361,40 +386,29 @@ function AllClear({ day }: { day: number }) {
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">Locking it keeps the fix. If your phone syncs older data later, Toggl asks first.</p>
       <button
-        onClick={() => {
-          actions.lockDay(day, `Yesterday fixed on web. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
-          toast(`${dayName(day)} locked`, { action: { label: "Undo", onClick: () => actions.unlockDay(day) } })
-          if (day === YESTERDAY) openScenariosSoon()
-        }}
-        className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--tg-accent)] text-sm font-semibold text-white hover:bg-[var(--tg-accent-120)]"
+        onClick={lock}
+        disabled={locking}
+        className={cn(
+          "mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors",
+          locking ? "bg-[var(--tg-success-bg)] text-[var(--tg-success-fg)]" : "bg-[var(--tg-accent)] text-white hover:bg-[var(--tg-accent-120)]"
+        )}
       >
-        <Lock className="size-4" /> {dayName(day)} looks right
+        {locking ? <Lock className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
+        {locking ? "Locked" : `${dayName(day)} looks right`}
       </button>
     </div>
   )
 }
 
+// Once locked, the day folds into the header line. All that's left is a quiet way back.
 function Locked({ day }: { day: number }) {
-  const r = useReview(day)
   return (
-    <>
-      <div className="rounded-lg bg-[var(--tg-success-bg)] p-4 text-[var(--tg-success-fg)]">
-        <p className="flex items-center gap-2 text-sm font-semibold">
-          <Lock className="size-4" /> {dayName(day)} is locked
-        </p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums">
-          {fmtDuration(r.logged)} · {fmtUSD(r.earned)}
-        </p>
-        <p className="text-sm">for KK. Ready to bill.</p>
-        <p className="mt-2 flex items-center gap-1.5 text-xs">
-          <Smartphone className="size-3.5" /> Your phone shows the same.
-        </p>
-      </div>
-
-      <button onClick={() => actions.unlockDay(day)} className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground hover:text-foreground">
-        <Undo2 className="size-3.5" /> Reopen {dayName(day)}
+    <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-xs text-muted-foreground">
+      <span>Ready to bill. Your phone shows the same.</span>
+      <button onClick={() => actions.unlockDay(day)} className="inline-flex min-h-8 items-center gap-1 font-medium text-[var(--tg-text-2)] underline underline-offset-2 hover:text-foreground">
+        <Undo2 className="size-3" aria-hidden /> Reopen
       </button>
-    </>
+    </p>
   )
 }
 

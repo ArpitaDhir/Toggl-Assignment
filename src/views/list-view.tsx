@@ -1,5 +1,5 @@
 import { DollarSign, Folder, Plus, Square } from "lucide-react"
-import { toast } from "sonner"
+import { stopWithToast } from "@/lib/stop"
 
 import { LogPopover } from "@/components/log-popover"
 import { WeekTotals } from "@/components/week-calendar"
@@ -61,8 +61,7 @@ export function ListView() {
                           <button
                             onClick={(e) => {
                               e.stopPropagation()
-                              actions.stopTimer(l.id, nowValue(), "web")
-                              toast("Timer stopped")
+                              stopWithToast(l.id, nowValue())
                             }}
                             className="grid size-6 place-items-center rounded-full bg-[var(--tg-stop)] text-white"
                             aria-label="Stop timer"

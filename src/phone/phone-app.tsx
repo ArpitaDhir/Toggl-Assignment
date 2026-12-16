@@ -2,7 +2,7 @@ import * as React from "react"
 import { AlertTriangle, BarChart3, Briefcase, Calendar, Check, ChevronDown, ChevronRight, Clock, DollarSign, EyeOff, Folder, ListChecks, Lock, Play, Plus, Settings, Sparkles, Square, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { useReview } from "@/components/review-pane"
+import { fixedText, useReview } from "@/components/review-pane"
 import { SyncConflictCard } from "@/components/sync-conflict"
 import { defaultFix, effectOf, signed, titleOf, type Problem } from "@/review"
 
@@ -91,7 +91,6 @@ export function PhoneApp() {
     setBanner(null)
     if (e.kind === "long" && e.logId) setSheet([e.logId])
   }
-  const fixedNote = [...events].reverse().find((e) => e.kind === "fixed")
   const running = logs.find((l) => l.end === null)
   const groups = [
     { label: "Today", day: TODAY },
@@ -139,18 +138,6 @@ export function PhoneApp() {
           </p>
         </div>
 
-        {review.locked && fixedNote && (
-          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[var(--tg-success-bg)] px-4 py-3 text-sm text-[var(--tg-success-fg)]">
-            <Lock className="mt-0.5 size-4 shrink-0" />
-            <div>
-              <p className="font-semibold">Yesterday fixed on web</p>
-              <p className="tabular-nums">
-                {fmtDuration(review.logged)} for KK · {fmtUSD(review.earned)}. Locked, so this phone can't undo it.
-              </p>
-            </div>
-          </div>
-        )}
-
         {logs.length > 0 && (
           <div className="mt-4">
             <SyncConflictCard compact />
@@ -167,11 +154,6 @@ export function PhoneApp() {
             <div key={g.label} className="mt-3">
               <div className="flex items-center gap-2 px-2 pb-2 text-base font-bold">
                 <span>{g.label}</span>
-                {r.problems.length > 0 && (
-                  <span className="flex items-center gap-1 rounded-full bg-[var(--tg-warn-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tg-warn-fg)]">
-                    <AlertTriangle className="size-3" /> {r.problems.length} to review
-                  </span>
-                )}
                 {r.locked && (
                   <span className="flex items-center gap-1 rounded-full bg-[var(--tg-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tg-success-fg)]">
                     <Lock className="size-3" /> Locked
@@ -179,19 +161,30 @@ export function PhoneApp() {
                 )}
                 <span className="ml-auto tabular-nums">{fmtDuration(loggedOnDay(logs, g.day, now))}</span>
               </div>
-              {r.problems.length > 1 && (
-                <button
-                  onClick={() => {
-                    const before = actions.acceptAll(g.day, r.now)
-                    toast(`${g.label} fixed`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
-                  }}
-                  className="mb-2 flex min-h-11 w-full items-center justify-between rounded-2xl bg-[var(--tg-ink)] px-4 text-sm font-semibold text-white"
-                >
-                  Accept all ({r.problems.filter((p) => defaultFix(p)).length})
-                  <span className="font-normal tabular-nums opacity-80">
-                    {fmtDuration(r.logged)} → {fmtDuration(r.afterLogged)}
+              {r.problems.length > 0 && (
+                <div role="status" className="mb-2 flex min-h-12 items-center gap-2 rounded-2xl bg-[var(--tg-warn-bg)] py-1.5 pr-1.5 pl-4 text-sm text-[var(--tg-warn-fg)]">
+                  <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold">{r.problems.length} to review</span>
+                    {r.afterLogged !== r.logged && (
+                      <span className="tabular-nums">
+                        {" "}
+                        · {fmtDuration(r.logged)} becomes {fmtDuration(r.afterLogged)}
+                      </span>
+                    )}
                   </span>
-                </button>
+                  {r.problems.filter((p) => defaultFix(p)).length > 0 && (
+                    <button
+                      onClick={() => {
+                        const before = actions.acceptAll(g.day, r.now)
+                        toast(`Fixes accepted. ${g.label} is now ${fmtDuration(r.afterLogged)}, ${fmtUSD(r.afterEarned)}.`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+                      }}
+                      className="min-h-9 shrink-0 rounded-xl bg-white px-3.5 font-semibold text-[var(--tg-ink)]"
+                    >
+                      Accept all
+                    </button>
+                  )}
+                </div>
               )}
               <div className="space-y-2">
                 {rows.map((row) => {
@@ -217,7 +210,7 @@ export function PhoneApp() {
                     <button
                       onClick={() => {
                         const before = actions.fix(p, { kind: "gap" })
-                        toast(`Added ${fmtDuration(p.end - p.start)} from your plan`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+                        toast(`Added ${fmtDuration(p.end - p.start)} from your plan.`, { action: { label: "Undo", onClick: () => actions.restore(before) } })
                       }}
                       className="min-h-11 rounded-full bg-[var(--tg-accent)] px-4 text-sm font-semibold text-white"
                     >
@@ -231,7 +224,7 @@ export function PhoneApp() {
                 <button
                   onClick={() => {
                     actions.lockDay(g.day, `Yesterday fixed on phone. ${fmtDuration(r.logged)} for KK, ${fmtUSD(r.earned)}.`)
-                    toast("Yesterday locked", { action: { label: "Undo", onClick: () => actions.unlockDay(g.day) } })
+                    toast(`Yesterday locked. ${fmtDuration(r.logged)}, ${fmtUSD(r.earned)}, ready to bill.`, { action: { label: "Undo", onClick: () => actions.unlockDay(g.day) } })
                     openScenariosSoon()
                   }}
                   className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-success-bg)] py-3 text-sm font-semibold text-[var(--tg-success-fg)]"
@@ -392,6 +385,35 @@ const fmtAgo = (at: number) => {
   return m < 1 ? "now" : `${m}m ago`
 }
 
+// The running timer on the lock screen, as Toggl's iPhone app shows it today: time, description, project, stop
+function LiveActivity() {
+  const { logs } = useStore()
+  const now = useNow()
+  const running = logs.find((l) => l.end === null)
+  if (!running) return null
+  const p = projectOf(running.projectId)
+  const left = running.limit != null ? running.limit - now : null
+  const over = left !== null && left < 0
+  const time = left !== null ? (over ? `-${fmtTimer(-left)}` : fmtTimer(left)) : fmtTimer(now - running.start)
+  return (
+    <div aria-label="Running timer" role="group" className="flex items-start gap-3 rounded-3xl bg-[#1c1b1d]/90 p-4 text-white shadow-xl backdrop-blur">
+      <div className="min-w-0 flex-1">
+        <p className={cn("text-4xl font-semibold tracking-tight tabular-nums", over ? "text-[#ff8a7a]" : "text-[#d28fc8]")}>{time.replace(/^0:/, "")}</p>
+        <p className="mt-1 truncate text-lg font-semibold">{running.description || "No description"}</p>
+        <p className="flex items-center gap-1.5 truncate text-sm text-white/75">
+          <Folder className="size-4 shrink-0 fill-current" aria-hidden /> {p ? `${p.name} · ${clientOf(p)?.name}` : "No project"}
+        </p>
+      </div>
+      <div className="flex flex-col items-end justify-between self-stretch">
+        <button aria-label="Stop timer" onClick={() => actions.stopTimer(running.id, nowValue(), "phone")} className="grid size-14 place-items-center rounded-full bg-[var(--tg-stop)] text-white">
+          <Square className="size-5 fill-current" />
+        </button>
+        <span className="text-xs font-semibold tracking-tight text-white/85">Toggl Track</span>
+      </div>
+    </div>
+  )
+}
+
 // The lock screen. Pushes come from Toggl's server, so they arrive with the app closed.
 function LockScreen({ notes, onDone, onOpen }: { notes: DeviceEvent[]; onDone: (id: string) => void; onOpen: (e: DeviceEvent) => void }) {
   const now = useNow()
@@ -403,10 +425,11 @@ function LockScreen({ notes, onDone, onOpen }: { notes: DeviceEvent[]; onDone: (
       </p>
       <p className="text-center text-7xl font-semibold tracking-tight tabular-nums">{fmtClock(now).replace(/ [AP]M/, "")}</p>
       <div className="mt-6 min-h-0 flex-1 space-y-2 overflow-y-auto">
+        <LiveActivity />
         {notes.map((e) => (
           <Notification key={e.id} e={e} onDone={() => onDone(e.id)} onOpen={() => onOpen(e)} />
         ))}
-        {!notes.length && <p className="pt-6 text-center text-sm opacity-70">No notifications. Alerts from Toggl show up here.</p>}
+        {!notes.length && <p className="pt-4 text-center text-sm opacity-75">No notifications. Alerts from Toggl show up here.</p>}
       </div>
       <button onClick={() => setUI({ phoneLocked: false })} className="mx-auto mt-3 mb-6 rounded-full bg-white/15 px-5 py-2 text-sm font-medium">
         Open Toggl
@@ -440,7 +463,7 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
   const total = logs.reduce((t, l) => t + endOf(l, now) - l.start, 0)
   const words = [...new Set(flags.map(flagWord))]
   return (
-    <button onClick={onOpen} className={cn("flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left", flags.length > 0 && "ring-1 ring-[var(--tg-warn-stroke)]")}>
+    <button onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left">
       {logs.length > 1 && (
         <span className="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums" aria-label={`${logs.length} logs grouped`}>
           {logs.length}
@@ -454,7 +477,7 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
         </p>
         {words.length > 0 && (
           <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--tg-warn-fg)]">
-            <AlertTriangle className="size-3" /> {words.join(" · ")} · tap to review
+            <AlertTriangle className="size-3" aria-hidden /> {words.join(" · ")}
           </p>
         )}
       </div>
@@ -519,7 +542,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
                   onClick={() => {
                     const before = s.logs
                     for (const p of noProject) if (p.kind === "noProject") actions.updateLog(p.logId, { projectId: "kka", billable: true })
-                    toast(`${noProject.length} logs added to Kold Karobar A`, { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
+                    toast(`${noProject.length} logs added to Kold Karobar A.`, { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
                   }}
                   className="mt-2 min-h-11 rounded-full bg-[var(--tg-accent)] px-4 text-sm font-semibold text-white"
                 >
@@ -582,7 +605,7 @@ function LogsSheet({ ids, onEdit, onClose }: { ids: string[]; onEdit: (id: strin
             <button
               onClick={() => {
                 const before = actions.combineLogs(items.map((l) => l.id))
-                toast(`Combined into one log, ${fmtDuration(combined)}`, { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
+                toast(`Combined into one log, ${fmtDuration(combined)}.`, { action: { label: "Undo", onClick: () => actions.replaceLogs(before) } })
                 onClose()
               }}
               className="w-full rounded-2xl border bg-white py-3 text-sm font-semibold"
@@ -620,8 +643,9 @@ function SheetProblem({ p, now }: { p: Problem; now: number }) {
         <div className="mt-2 flex items-center gap-2">
           <button
             onClick={() => {
+              const text = fixedText(p, fix, effect)
               const before = actions.fix(p, fix)
-              toast(cta, { action: { label: "Undo", onClick: () => actions.restore(before) } })
+              toast(text, { action: { label: "Undo", onClick: () => actions.restore(before) } })
             }}
             className="min-h-11 rounded-full bg-[var(--tg-accent)] px-4 text-sm font-semibold text-white"
           >

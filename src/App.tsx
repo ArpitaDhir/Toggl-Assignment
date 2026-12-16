@@ -98,7 +98,7 @@ export function App() {
         </div>
         {!embedded && <ProtoBar where="mobile" />}
         {!embedded && <ServerAlerts />}
-        <Toaster theme="light" position="top-center" />
+        <Toaster theme="light" position="bottom-center" offset={128} />
       </div>
     )
   }
