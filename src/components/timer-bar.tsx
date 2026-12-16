@@ -1,21 +1,50 @@
 import * as React from "react"
-import { ArrowUp, Check, DollarSign, Folder, MoreVertical, Play, Square, Tag, X } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowUp, Check, DollarSign, Folder, MoreVertical, Play, Square, Tag, Timer, X } from "lucide-react"
 import { toast } from "sonner"
 
-import { PROJECTS, clientOf, fmtTimer, projectOf } from "@/data"
+import { DAY, DAYS, PROJECTS, clientOf, dayOf, fmtClock, fmtDuration, fmtTimer, projectOf } from "@/data"
 import { actions, nowValue, useNow, useStore } from "@/store"
+import { setUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
-// Toggl's top bar: type what you're working on, pick a project, mark billable, start and stop.
+const toHHMM = (min: number) => {
+  const m = Math.round(((min % DAY) + DAY) % DAY)
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+}
+const fromHHMM = (v: string) => {
+  if (!v) return null
+  const [h, m] = v.split(":").map(Number)
+  return Number.isNaN(h) ? null : h * 60 + (m || 0)
+}
+const signedTimer = (min: number) => (min < 0 ? `-${fmtTimer(-min)}` : fmtTimer(min))
+
+// Toggl's top bar: type, pick a project, billable, count up or down, start and stop,
+// and edit start and stop from the time display.
 export function TimerBar() {
-  const { logs } = useStore()
+  const { logs, planned } = useStore()
   const now = useNow()
   const running = logs.find((l) => l.end === null)
   const [draft, setDraft] = React.useState({ description: "", projectId: null as string | null, billable: false })
   const [picking, setPicking] = React.useState(false)
+  const [modeOpen, setModeOpen] = React.useState(false)
+  const [timesOpen, setTimesOpen] = React.useState(false)
+  const [mode, setMode] = React.useState<"up" | "down">("up")
+  const [limitMin, setLimitMin] = React.useState(30)
   const projectId = running ? running.projectId : draft.projectId
   const project = projectOf(projectId)
   const billable = running ? running.billable : draft.billable
+
+  const countdown = running?.limit != null
+  const remaining = countdown ? running!.limit! - now : 0
+  const elapsed = running ? now - running.start : 0
+  const overdue = countdown && remaining < 0
+
+  // Time's up: tell web and phone once. Toggl today just runs into minus time.
+  React.useEffect(() => {
+    if (running && countdown && remaining <= 0 && !running.alerted) {
+      actions.timeUp(running.id, `Still on ${project?.name ?? "this"}? Your ${fmtDuration(running.limit! - running.start)} countdown ended at ${fmtClock(running.limit!)}.`)
+    }
+  }, [running?.id, countdown, remaining <= 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const setProject = (id: string | null) => {
     const p = projectOf(id)
@@ -29,82 +58,260 @@ export function TimerBar() {
     if (running) actions.updateLog(running.id, { billable: next })
     else setDraft((d) => ({ ...d, billable: next }))
   }
-  const start = () => {
-    actions.startTimer(draft, nowValue())
+  const start = (at?: number) => {
+    const startAt = Math.floor(at ?? nowValue())
+    // Count down to the plan end when the timer starts inside a plan, else to the set limit
+    const plan = planned.find((b) => startAt >= b.start && startAt < b.end)
+    const limit = mode === "down" ? (plan ? plan.end : startAt + limitMin) : null
+    actions.startTimer({ ...draft, limit, start: startAt }, nowValue())
     setDraft({ description: "", projectId: null, billable: false })
-    toast(running ? "Previous timer stopped. New timer started" : "Timer started")
+    toast(running ? "Previous timer stopped. New timer started" : `Timer started at ${fmtClock(startAt)}`)
   }
 
   return (
-    <div className="flex h-16 items-center gap-3 px-6">
-      <input
-        aria-label="What are you working on?"
-        placeholder="What are you working on?"
-        value={running ? running.description : draft.description}
-        onChange={(e) => (running ? actions.updateLog(running.id, { description: e.target.value }) : setDraft((d) => ({ ...d, description: e.target.value })))}
-        onKeyDown={(e) => e.key === "Enter" && !running && start()}
-        className="min-w-0 flex-1 truncate bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/70"
-      />
-      <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-        <div className="relative">
-          {project ? (
-            <button onClick={() => setPicking((o) => !o)} className="flex items-center gap-1.5 rounded-lg bg-[var(--tg-planned-bg)] px-2.5 py-1.5 text-sm font-medium text-[var(--tg-planned-fg)]">
-              <Folder className="size-4" style={{ color: project.color }} />
-              {project.name}
-              <X
-                className="size-3.5 opacity-60"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setProject(null)
-                }}
-              />
+    <div>
+      <div className="flex h-16 items-center gap-3 px-6">
+        <input
+          aria-label="What are you working on?"
+          placeholder="What are you working on?"
+          value={running ? running.description : draft.description}
+          onChange={(e) => (running ? actions.updateLog(running.id, { description: e.target.value }) : setDraft((d) => ({ ...d, description: e.target.value })))}
+          onKeyDown={(e) => e.key === "Enter" && !running && start()}
+          className="min-w-0 flex-1 truncate bg-transparent text-xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/70"
+        />
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <div className="relative">
+            {project ? (
+              <button onClick={() => setPicking((o) => !o)} className="flex items-center gap-1.5 rounded-lg bg-[var(--tg-planned-bg)] px-2.5 py-1.5 text-sm font-medium text-[var(--tg-planned-fg)]">
+                <Folder className="size-4" style={{ color: project.color }} />
+                {project.name}
+                <X
+                  className="size-3.5 opacity-60"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setProject(null)
+                  }}
+                />
+              </button>
+            ) : (
+              <button onClick={() => setPicking((o) => !o)} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfcdcf] px-2.5 py-1.5 text-sm text-muted-foreground">
+                <Folder className="size-4" /> Project or task
+              </button>
+            )}
+            {picking && (
+              <div className="absolute right-0 z-50 mt-1 w-64 rounded-lg border bg-popover p-1 shadow-md">
+                {PROJECTS.map((p) => (
+                  <button key={p.id} onClick={() => setProject(p.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+                    <Folder className="size-3.5" style={{ color: p.color }} />
+                    <span className="flex-1">{p.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {clientOf(p)?.name}
+                      {p.rate ? ` · $${p.rate}/h` : ", no rate"}
+                    </span>
+                    {p.id === projectId && <Check className="size-3.5" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <span className="hidden items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-sm text-muted-foreground 2xl:flex">
+            <Tag className="size-3.5" /> Tags
+          </span>
+          <button
+            aria-label={billable ? "Billable" : "Not billable"}
+            aria-pressed={billable}
+            onClick={toggleBillable}
+            className={cn("grid size-9 place-items-center rounded-lg", billable ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground hover:bg-muted")}
+          >
+            <DollarSign className="size-5" />
+          </button>
+
+          {/* Count up or down, like Toggl's arrow menu */}
+          <div className="relative">
+            <button
+              aria-label={`Timer mode: ${mode === "down" || countdown ? "count down" : "count up"}`}
+              onClick={() => setModeOpen((o) => !o)}
+              className={cn("grid size-9 place-items-center rounded-lg", mode === "down" || countdown ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground hover:bg-muted")}
+            >
+              {mode === "down" || countdown ? <ArrowDown className="size-5" /> : <ArrowUp className="size-5" />}
+            </button>
+            {modeOpen && (
+              <div className="absolute right-0 z-50 mt-1 w-80 rounded-xl border bg-popover p-3 text-sm whitespace-normal shadow-lg">
+                <div className="grid grid-cols-3 overflow-hidden rounded-lg border">
+                  <button onClick={() => setMode("up")} className={cn("grid h-9 place-items-center", mode === "up" && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]")} aria-label="Count up">
+                    <ArrowUp className="size-4" />
+                  </button>
+                  <button onClick={() => setMode("down")} className={cn("grid h-9 place-items-center border-x", mode === "down" && "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]")} aria-label="Count down">
+                    <ArrowDown className="size-4" />
+                  </button>
+                  <span className="grid h-9 place-items-center text-muted-foreground/50" title="Pomodoro is not in this prototype">
+                    <Timer className="size-4" />
+                  </span>
+                </div>
+                {mode === "up" ? (
+                  <p className="mt-3 font-medium">Count up from zero</p>
+                ) : (
+                  <>
+                    <p className="mt-3 font-medium">Count down from set time</p>
+                    <p className="text-xs text-muted-foreground">Inside a plan, it counts down to the plan's end. When it runs out, web and phone ask if you're still working.</p>
+                    <label className="mt-3 flex items-center justify-between">
+                      Time limit
+                      <span className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min={1}
+                          value={limitMin}
+                          onChange={(e) => setLimitMin(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-16 rounded-lg border px-2 py-1 text-right tabular-nums"
+                          aria-label="Time limit in minutes"
+                        />
+                        min
+                      </span>
+                    </label>
+                  </>
+                )}
+                {running && <p className="mt-2 text-xs text-muted-foreground">Applies to the next timer you start.</p>}
+                <button onClick={() => setModeOpen(false)} className="mt-3 w-full rounded-lg bg-[var(--tg-accent)] py-1.5 text-xs font-semibold text-white">
+                  Done
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Time display. Click it to edit start and stop, like Toggl's top bar */}
+          <div className="relative">
+            <button
+              onClick={() => setTimesOpen((o) => !o)}
+              aria-label="Edit start and stop"
+              className={cn("ml-1 rounded-lg border px-4 py-1.5 font-mono text-xl tabular-nums hover:bg-muted", overdue && "border-[#e89081] text-[#a1281c]")}
+            >
+              {running ? (countdown ? signedTimer(remaining) : fmtTimer(elapsed)) : mode === "down" ? fmtTimer(limitMin) : "0:00:00"}
+            </button>
+            {timesOpen && <TimesPopover onClose={() => setTimesOpen(false)} onStartAt={(at) => start(at)} />}
+          </div>
+
+          {running ? (
+            <button
+              aria-label="Stop timer"
+              onClick={() => {
+                actions.stopTimer(running.id, Math.floor(nowValue()), "web")
+                toast("Timer stopped")
+              }}
+              className="grid size-11 place-items-center rounded-full bg-[var(--tg-stop)] text-white hover:brightness-95"
+            >
+              <Square className="size-4 fill-current" />
             </button>
           ) : (
-            <button onClick={() => setPicking((o) => !o)} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfcdcf] px-2.5 py-1.5 text-sm text-muted-foreground">
-              <Folder className="size-4" /> Project or task
+            <button aria-label="Start timer" onClick={() => start()} className="grid size-11 place-items-center rounded-full bg-[var(--tg-accent)] text-white hover:bg-[#632e5c]">
+              <Play className="size-4 fill-current" />
             </button>
           )}
-          {picking && (
-            <div className="absolute right-0 z-50 mt-1 w-64 rounded-lg border bg-popover p-1 shadow-md">
-              {PROJECTS.map((p) => (
-                <button key={p.id} onClick={() => setProject(p.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
-                  <Folder className="size-3.5" style={{ color: p.color }} />
-                  <span className="flex-1">{p.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {clientOf(p)?.name}
-                    {p.rate ? ` · $${p.rate}/h` : ", no rate"}
-                  </span>
-                  {p.id === projectId && <Check className="size-3.5" />}
-                </button>
-              ))}
-            </div>
-          )}
+          <MoreVertical className="size-5 text-muted-foreground" />
         </div>
-        <span className="hidden items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-sm text-muted-foreground 2xl:flex">
-          <Tag className="size-3.5" /> Tags
-        </span>
-        <button aria-label="Billable" aria-pressed={billable} onClick={toggleBillable} className={cn("grid size-9 place-items-center rounded-lg", billable ? "bg-[var(--tg-accent-soft)] text-[var(--tg-accent)]" : "text-muted-foreground hover:bg-muted")}>
-          <DollarSign className="size-5" />
+      </div>
+
+      {/* Alerts Toggl doesn't have today */}
+      {running && overdue && (
+        <div role="alert" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#f8d5cf] px-4 py-2.5 text-sm text-[#8a0701]">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span className="font-semibold">Time's up.</span>
+          <span>
+            Your countdown ended at {fmtClock(running.limit!)}, {fmtDuration(-remaining)} ago. Still working?
+          </span>
+          <span className="ml-auto flex gap-2">
+            <button
+              onClick={() => {
+                actions.stopTimer(running.id, running.limit!, "web")
+                toast(`Stopped at ${fmtClock(running.limit!)}`)
+              }}
+              className="rounded-lg bg-[var(--tg-stop)] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              Stop at {fmtClock(running.limit!)}
+            </button>
+            <button onClick={() => actions.updateLog(running.id, { limit: null })} className="rounded-lg border border-[#e89081] bg-white px-3 py-1.5 text-xs font-medium">
+              Keep going
+            </button>
+          </span>
+        </div>
+      )}
+      {running && !countdown && elapsed > 8 * 60 && (
+        <div role="alert" className="mx-6 mb-3 flex items-center gap-3 rounded-lg bg-[#f8d5cf] px-4 py-2.5 text-sm text-[#8a0701]">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span className="font-semibold">{elapsed > DAY ? "Running over 24 hours." : `Running ${fmtDuration(elapsed)}.`}</span>
+          <span className="min-w-0 truncate">
+            Started {DAYS[dayOf(running.start)].long} at {fmtClock(running.start)} on your {running.device === "phone" ? "phone" : "laptop"}. Did you forget it?
+          </span>
+          <button onClick={() => setUI({ paneOpen: true })} className="ml-auto shrink-0 rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white">
+            Review it
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// START and STOP, with dates. Unlike Toggl today, STOP can be on an earlier day.
+function TimesPopover({ onClose, onStartAt }: { onClose: () => void; onStartAt: (at: number) => void }) {
+  const { logs } = useStore()
+  const now = Math.floor(useNow())
+  const running = logs.find((l) => l.end === null)
+  const [startDay, setStartDay] = React.useState(dayOf(running?.start ?? now))
+  const [startT, setStartT] = React.useState(toHHMM(running?.start ?? now))
+  const [stopDay, setStopDay] = React.useState(dayOf(now))
+  const [stopT, setStopT] = React.useState("")
+  const s = fromHHMM(startT)
+  const e = fromHHMM(stopT)
+  const startAt = s === null ? null : startDay * DAY + s
+  const stopAt = e === null ? null : stopDay * DAY + e
+  const error =
+    startAt === null ? "Enter a start time" : startAt > now ? "Start can't be in the future" : stopAt !== null && stopAt <= startAt ? "Stop is before start" : stopAt !== null && stopAt > now ? "Stop can't be in the future" : null
+  const days = DAYS.slice(0, dayOf(now) + 1)
+
+  const Row = ({ label, day, setDay, t, setT }: { label: string; day: number; setDay: (d: number) => void; t: string; setT: (v: string) => void }) => (
+    <div>
+      <p className="text-xs font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">{label}</p>
+      <div className="mt-1 flex gap-2">
+        <select aria-label={`${label} date`} value={day} onChange={(ev) => setDay(Number(ev.target.value))} className="flex-1 rounded-lg border px-2 py-2">
+          {days.map((d, i) => (
+            <option key={d.short} value={i}>
+              {d.short}, Dec {d.date}
+            </option>
+          ))}
+        </select>
+        <input type="time" aria-label={`${label} time`} value={t} onChange={(ev) => setT(ev.target.value)} className="rounded-lg border px-2 py-2" />
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="absolute right-0 z-50 mt-1 w-80 space-y-3 rounded-xl border bg-popover p-4 text-sm whitespace-normal shadow-lg">
+      {Row({ label: "Start", day: startDay, setDay: setStartDay, t: startT, setT: setStartT })}
+      {running && Row({ label: "Stop", day: stopDay, setDay: setStopDay, t: stopT, setT: setStopT })}
+      {running && <p className="text-xs text-muted-foreground">Leave Stop empty to keep it running. A stop on an earlier day works, like Tue at 17:00.</p>}
+      {error && <p className="text-xs text-[#8a0701]">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button onClick={onClose} className="rounded-lg border px-3 py-1.5 text-xs font-medium">
+          Cancel
         </button>
-        <ArrowUp className="size-5 text-muted-foreground" aria-label="Count up" />
-        <span className="ml-1 rounded-lg border px-4 py-1.5 font-mono text-xl tabular-nums">{running ? fmtTimer(now - running.start) : "0:00:00"}</span>
-        {running ? (
-          <button
-            aria-label="Stop timer"
-            onClick={() => {
-              actions.stopTimer(running.id, Math.floor(nowValue()), "web")
-              toast("Timer stopped")
-            }}
-            className="grid size-11 place-items-center rounded-full bg-[var(--tg-stop)] text-white hover:brightness-95"
-          >
-            <Square className="size-4 fill-current" />
-          </button>
-        ) : (
-          <button aria-label="Start timer" onClick={start} className="grid size-11 place-items-center rounded-full bg-[var(--tg-accent)] text-white hover:bg-[#632e5c]">
-            <Play className="size-4 fill-current" />
-          </button>
-        )}
-        <MoreVertical className="size-5 text-muted-foreground" />
+        <button
+          disabled={!!error}
+          onClick={() => {
+            if (startAt === null) return
+            if (!running) onStartAt(startAt)
+            else {
+              const before = logs
+              actions.updateLog(running.id, { start: startAt })
+              if (stopAt !== null) actions.stopTimer(running.id, stopAt, "web")
+              toast(stopAt !== null ? `Stopped at ${fmtClock(stopAt)}, ${DAYS[stopDay].short}` : "Start time changed", {
+                action: { label: "Undo", onClick: () => actions.replaceLogs(before) },
+              })
+            }
+            onClose()
+          }}
+          className="rounded-lg bg-[var(--tg-accent)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+        >
+          {running ? "Save" : "Start from here"}
+        </button>
       </div>
     </div>
   )

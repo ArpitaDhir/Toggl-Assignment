@@ -11,14 +11,10 @@ import {
   ListChecks,
   PanelLeft,
   Receipt,
-  RotateCcw,
   Settings,
-  Smartphone,
   Sparkles,
   Square,
   Star,
-  Bell,
-  WifiOff,
   Umbrella,
   UserRound,
   Users,
@@ -26,8 +22,7 @@ import {
 
 import { fmtTimer } from "@/data"
 import { navigate, usePath } from "@/router"
-import { actions, nowValue, useNow, useStore } from "@/store"
-import { toast } from "sonner"
+import { useNow, useStore } from "@/store"
 import { cn } from "@/lib/utils"
 
 type Item = { icon: React.ComponentType<{ className?: string }>; label: string; to?: string; star?: boolean }
@@ -129,36 +124,6 @@ export function Sidebar() {
           <Download className="size-4 rotate-180" /> Upgrade
           <span className="ml-auto rounded bg-[var(--tg-accent-soft)] px-1.5 text-[11px]">31 DAYS</span>
         </button>
-        <div className="my-2 rounded-lg border border-dashed border-[#cfcdcf] p-1.5">
-          <p className="px-1.5 pb-1 text-[11px] font-semibold tracking-[0.32px] uppercase">Prototype</p>
-          <button
-            onClick={() => window.open("/phone", "_blank")}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-black/[0.04]"
-          >
-            <Smartphone className="size-4" /> Open phone view
-          </button>
-          <button
-            onClick={() => {
-              actions.phoneWasOffline(nowValue())
-              toast("The phone came back online and synced")
-            }}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-black/[0.04]"
-          >
-            <WifiOff className="size-4" /> Phone was offline
-          </button>
-          <button
-            onClick={() => {
-              actions.nudge()
-              toast("17:00 nudge sent to the phone")
-            }}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-black/[0.04]"
-          >
-            <Bell className="size-4" /> Next time at 17:00
-          </button>
-          <button onClick={() => actions.reset()} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-black/[0.04]">
-            <RotateCcw className="size-4" /> Reset scenario
-          </button>
-        </div>
         <button className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 opacity-70">
           <Settings className="size-4" /> Admin settings
         </button>

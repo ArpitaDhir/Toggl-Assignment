@@ -42,6 +42,8 @@ export type TimeLog = {
   billable: boolean
   device: "laptop" | "phone"
   fromPlan?: boolean // added by the review from a planned block
+  limit?: number | null // countdown mode: when the time limit runs out, in prototype minutes
+  alerted?: boolean // the "time's up" alert has been sent for this countdown
 }
 
 export type TimeBlock = { id: string; description: string; projectId: string | null; start: number; end: number }

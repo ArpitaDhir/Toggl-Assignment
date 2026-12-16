@@ -393,16 +393,9 @@ function Locked({ day }: { day: number }) {
             aria-label="Count down to the plan end"
           />
         </label>
-        <button
-          onClick={() => {
-            actions.nudge()
-            toast("Sent to your phone")
-          }}
-          disabled={!r.s.countdown}
-          className="mt-3 flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-40"
-        >
-          <Bell className="size-3.5" /> Show me on the phone
-        </button>
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Bell className="size-3.5" /> Try it in Test scenarios, "A countdown runs out".
+        </p>
       </div>
 
       <button onClick={() => actions.unlockDay(day)} className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground hover:text-foreground">

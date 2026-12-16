@@ -4,15 +4,15 @@ import { toast } from "sonner"
 
 import { useReview } from "@/components/review-pane"
 
-import { DAY, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
+import { DAY, DAYS, TODAY, YESTERDAY, clientOf, dayOf, endOf, fmtClock, fmtDuration, fmtTimer, fmtUSD, loggedOnDay, projectOf, type TimeLog } from "@/data"
 import { actions, nowValue, useNow, useStore } from "@/store"
 import { cn } from "@/lib/utils"
 
 // The phone app: a phone-sized screen of the same account. Opens full screen on a real phone.
 export function PhoneFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-svh place-items-center bg-neutral-100 sm:py-6">
-      <div className="relative flex h-svh w-full flex-col overflow-hidden bg-[#f7f6f6] sm:h-[844px] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
+    <div className="grid h-full place-items-center overflow-hidden bg-neutral-100 sm:py-4">
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#f7f6f6] sm:h-[min(844px,calc(100svh-90px))] sm:w-[390px] sm:rounded-[3rem] sm:border-[12px] sm:border-neutral-900 sm:shadow-2xl">
         <div className="hidden items-center justify-between px-8 pt-3 text-sm font-semibold sm:flex">
           <span>9:00</span>
           <span className="h-7 w-28 rounded-full bg-neutral-900" />
@@ -25,7 +25,7 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
 }
 
 // Notices from the other device. The server pushes them, so they arrive with the app closed too.
-function useDeviceEvents(onEvent: (text: string, kind?: string) => void) {
+function useDeviceEvents(onEvent: (text: string, kind: string | undefined, id: string) => void) {
   const { events } = useStore()
   const seen = React.useRef<Set<string> | null>(null)
   React.useEffect(() => {
@@ -36,7 +36,7 @@ function useDeviceEvents(onEvent: (text: string, kind?: string) => void) {
     for (const e of events) {
       if (seen.current.has(e.id)) continue
       seen.current.add(e.id)
-      if (e.to === "phone" || e.to === "both") onEvent(e.text, e.kind)
+      if (e.to === "phone" || e.to === "both") onEvent(e.text, e.kind, e.id)
     }
   }, [events]) // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -47,11 +47,13 @@ export function PhoneApp() {
   const review = useReview()
   const [editing, setEditing] = React.useState<string | null>(null)
   const [push, setPush] = React.useState<string | null>(null)
-  useDeviceEvents((text, kind) => {
-    if (kind === "nudge") setPush(text)
+  useDeviceEvents((text, kind, id) => {
+    if (kind === "nudge") setPush(id)
     else toast(text)
   })
   const fixedNote = [...events].reverse().find((e) => e.kind === "fixed")
+  // A reset clears every notice, so an alert whose notice is gone closes too
+  const pushEvent = push ? events.find((e) => e.id === push) : undefined
   const running = logs.find((l) => l.end === null)
   const groups = [
     { label: "Today", day: TODAY },
@@ -138,7 +140,9 @@ export function PhoneApp() {
       {running && (
         <div className="flex items-center gap-3 rounded-t-2xl border-t bg-white px-5 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
           <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(running.id)}>
-            <p className="font-mono text-2xl font-bold tabular-nums">{fmtTimer(now - running.start)}</p>
+            <p className={cn("font-mono text-2xl font-bold tabular-nums", running.limit != null && now > running.limit && "text-[#a1281c]")}>
+              {running.limit != null ? (running.limit - now < 0 ? `-${fmtTimer(now - running.limit)}` : fmtTimer(running.limit - now)) : fmtTimer(now - running.start)}
+            </p>
             <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
               {running.description || "No description"} · <Folder className="size-3.5" style={{ color: projectOf(running.projectId)?.color }} />
               {projectOf(running.projectId)?.name}
@@ -175,7 +179,7 @@ export function PhoneApp() {
       </nav>
 
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
-      {push && <PushNotice text={push} onClose={() => setPush(null)} />}
+      {pushEvent && <PushNotice text={pushEvent.text} onClose={() => setPush(null)} />}
     </>
   )
 }
@@ -207,27 +211,36 @@ function PhoneStartBar() {
 
 // What the 17:00 nudge looks like on the lock screen. Sent by the server, so it arrives with the app closed.
 function PushNotice({ text, onClose }: { text: string; onClose: () => void }) {
+  const { logs } = useStore()
+  const now = useNow()
+  const running = logs.find((l) => l.end === null)
+  const countdown = running?.limit != null ? running : null
+  const stopAt = countdown?.limit ?? null
+  const title = text.split("?")[0] + "?"
+  const body = text.slice(title.length).trim()
   return (
     <div className="absolute inset-0 z-30 flex flex-col bg-gradient-to-b from-[#2a1f2c] to-[#5b3b57] px-3 pt-12 text-white">
-      <p className="mx-auto rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Next time, on a day like Tuesday</p>
-      <p className="mt-2 text-center text-sm opacity-80">Tuesday, December 15</p>
-      <p className="text-center text-7xl font-semibold tracking-tight tabular-nums">5:00</p>
+      <p className="mt-2 text-center text-sm opacity-80">
+        {DAYS[dayOf(now)].long}, December {DAYS[dayOf(now)].date}
+      </p>
+      <p className="text-center text-7xl font-semibold tracking-tight tabular-nums">{fmtClock(now).replace(/ [AP]M/, "")}</p>
       <div role="alert" className="mt-8 rounded-3xl bg-white/85 p-4 text-[#131213] shadow-xl backdrop-blur">
         <div className="flex items-center gap-2 text-xs text-[#575456]">
           <span className="grid size-5 place-items-center rounded-md bg-[#a84c9d] text-[10px] font-bold text-white">T</span>
           TOGGL TRACK <span className="ml-auto">now</span>
         </div>
-        <p className="mt-2 font-semibold">Still on KK?</p>
-        <p className="text-sm">{text.replace("Still on KK? ", "")} Your timer has run 30 min.</p>
+        <p className="mt-2 font-semibold">{title}</p>
+        <p className="text-sm">{body}</p>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-semibold">
           <button
             onClick={() => {
+              if (countdown && stopAt !== null) actions.stopTimer(countdown.id, stopAt, "phone")
               onClose()
-              toast("Stopped at 5:00 PM from the lock screen")
+              if (stopAt !== null) toast(`Stopped at ${fmtClock(stopAt)} from the lock screen`)
             }}
             className="rounded-xl bg-[#c65b4c] py-2.5 text-white"
           >
-            Stop at 5:00 PM
+            {stopAt !== null ? `Stop at ${fmtClock(stopAt)}` : "OK"}
           </button>
           <button onClick={onClose} className="rounded-xl bg-black/[0.06] py-2.5">
             Keep going

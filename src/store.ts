@@ -123,13 +123,13 @@ export const actions = {
     return before
   },
   // Like Toggl: starting a timer stops the one that's running, at now
-  startTimer(draft: { description: string; projectId: string | null; billable: boolean }, now: number, device: "laptop" | "phone" = "laptop") {
+  startTimer(draft: { description: string; projectId: string | null; billable: boolean; limit?: number | null; start?: number }, now: number, device: "laptop" | "phone" = "laptop") {
     const id = `${device}-${Date.now()}`
     setState((s) => ({
       ...s,
       logs: [
         ...s.logs.map((l) => (l.end === null ? { ...l, end: Math.floor(now) } : l)),
-        { id, ...draft, start: Math.floor(now), end: null, device },
+        { id, description: draft.description, projectId: draft.projectId, billable: draft.billable, limit: draft.limit ?? null, start: Math.floor(draft.start ?? now), end: null, device },
       ],
       events: [...s.events, ev(`Timer started on ${device === "phone" ? "phone" : "web"}`, device === "phone" ? "web" : "phone", "stopped")],
     }))
@@ -165,8 +165,16 @@ export const actions = {
   setCountdown(on: boolean) {
     setState((s) => ({ ...s, countdown: on }))
   },
-  nudge() {
-    setState((s) => ({ ...s, events: [...s.events, ev("Still on KK? Your plan ended at 5:00 PM.", "phone", "nudge")] }))
+  nudge(text = "Still on KK? Your plan ended at 5:00 PM.") {
+    setState((s) => ({ ...s, events: [...s.events, ev(text, "phone", "nudge")] }))
+  },
+  // The countdown ran out: tell web and phone once. Sent by the server, so the phone gets it with the app closed.
+  timeUp(id: string, text: string) {
+    setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? { ...l, alerted: true } : l)), events: [...s.events, ev(text, "phone", "nudge")] }))
+  },
+  // Move the prototype clock forward, to see what happens later
+  travel(minutes: number) {
+    setState((s) => ({ ...s, anchor: s.anchor - minutes * 60000 }))
   },
   updateLog(id: string, patch: Partial<TimeLog>) {
     setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? { ...l, ...patch } : l)) }))

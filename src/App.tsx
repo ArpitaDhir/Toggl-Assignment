@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Toaster } from "sonner"
 
+import { ProtoBar } from "@/components/proto-bar"
 import { DayBanner, SidePane } from "@/components/review-pane"
 import { Sidebar } from "@/components/sidebar"
 import { TimerBar } from "@/components/timer-bar"
@@ -30,7 +31,7 @@ function TimerPage() {
 function Web() {
   const path = usePath()
   return (
-    <div className="flex h-svh min-w-0 flex-1 bg-background text-foreground">
+    <div className="flex min-h-0 min-w-0 flex-1 bg-background text-foreground">
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
         {path === "/reports" ? <Reports /> : path === "/projects" ? <Projects /> : path === "/clients" ? <Clients /> : <TimerPage />}
@@ -39,35 +40,48 @@ function Web() {
   )
 }
 
+const embedded = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("embed")
+
 export function App() {
   const path = usePath()
 
+  React.useEffect(() => {
+    document.title = path === "/phone" ? "Toggl assignment (Mobile)" : path === "/both" ? "Toggl assignment (Web and Mobile)" : "Toggl assignment (Web)"
+  }, [path])
+
   if (path === "/phone") {
     return (
-      <>
-        <PhoneFrame>
-          <PhoneApp />
-        </PhoneFrame>
+      <div className="flex h-svh flex-col">
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <PhoneFrame>
+            <PhoneApp />
+          </PhoneFrame>
+        </div>
+        {!embedded && <ProtoBar where="mobile" />}
         <Toaster theme="light" position="top-center" />
-      </>
+      </div>
     )
   }
 
   if (path === "/both") {
     return (
-      <div className="flex h-svh">
-        <Web />
-        <iframe src="/phone?embed=1" title="Phone" className="h-svh w-[430px] shrink-0 border-l bg-neutral-100" />
+      <div className="flex h-svh flex-col">
+        <div className="flex min-h-0 flex-1">
+          <Web />
+          <iframe src="/phone?embed=1" title="Mobile prototype" className="h-full w-[430px] shrink-0 border-l bg-neutral-100" />
+        </div>
+        <ProtoBar where="both" />
         <Toaster theme="light" position="bottom-center" />
       </div>
     )
   }
 
   return (
-    <>
+    <div className="flex h-svh flex-col">
       <Web />
+      <ProtoBar where="web" />
       <Toaster theme="light" position="bottom-center" />
-    </>
+    </div>
   )
 }
 

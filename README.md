@@ -37,7 +37,8 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 6. **"Tuesday looks right"** locks the day, so a late phone sync can't undo it.
 7. **The phone agrees.** The timer stops and the phone shows what changed on web.
 8. **Reasons to come back.** The day is ready to bill, and next time the phone nudges at the plan end.
-9. **It works like Toggl.** Start and stop a timer, click the calendar to add a log, edit start and stop with their dates, pick a project, mark billable, and see it all in Reports. Anything you break gets caught by the review too.
+9. **It works like Toggl.** Start and stop a timer, count up or down, click the time to edit start and stop with their dates, click the calendar to add a log, pick a project, mark billable, and see it all in Reports. Anything you break gets caught by the review too.
+10. **Alerts Toggl doesn't have.** A countdown that runs out says "Time's up" on web and on the phone's lock screen, instead of going into minus time. A timer running over 8 hours, or 24, gets flagged under the timer.
 
 ## Try it
 
@@ -46,8 +47,8 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 3. Open the review. Tap each card to see the problem on the calendar.
 4. Fix each one with ✓, or tap "Accept all".
 5. Tap "Tuesday looks right". Watch the phone.
-6. In the sidebar, under Prototype, "Phone was offline" syncs a phone that missed the fix. If Tuesday is locked, the fix is kept and you're asked. "Next time at 17:00" shows the stop nudge on the phone.
-7. "Reset scenario" starts again.
+6. Open **Test scenarios** in the dark bar at the bottom. Each one says what it tests: the brief as it is, the phone missing the fix, a countdown running out, a timer passing 24 hours.
+7. Reset in the bottom bar starts again. The bar also switches between the web and mobile prototypes, and shows the prototype time, Wednesday 9:00 AM, the morning after.
 
 Routes. `/` is the web app. `/phone` is the phone app, full screen on a real phone. `/both` shows both. Web and phone share state, so a change in one shows in the other, even in two tabs.
 
