@@ -10,7 +10,7 @@ type UI = {
   sidebarManual: boolean | null // the person folded or unfolded the sidebar themselves
 }
 
-let ui: UI = { paneOpen: true, focus: null, openLogId: null, scenarios: false, webWidth: typeof window === "undefined" ? 1440 : window.innerWidth, sidebarManual: null }
+let ui: UI = { paneOpen: false, focus: null, openLogId: null, scenarios: false, webWidth: typeof window === "undefined" ? 1440 : window.innerWidth, sidebarManual: null }
 const listeners = new Set<() => void>()
 
 export function setUI(patch: Partial<UI>) {

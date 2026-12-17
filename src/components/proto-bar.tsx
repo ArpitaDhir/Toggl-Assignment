@@ -24,7 +24,15 @@ const TESTS: Test[] = [
       if (made.length) focusOn(`short:${made[0].id}`, made[0].start, made[made.length - 1].end as number)
     },
   },
-  { title: "Phone was offline", line: "It comes back with an old timer", on: ["web", "phone"], run: () => actions.testOffline() },
+  {
+    title: "Phone was offline",
+    line: "It comes back with an old timer",
+    on: ["web", "phone"],
+    run: () => {
+      actions.testOffline()
+      setUI({ paneOpen: true })
+    },
+  },
   { title: "Countdown runs out", line: "30 seconds, then an alert", on: ["web", "phone"], run: (w) => actions.testCountdown(w === "mobile" ? "phone" : "laptop") },
   {
     title: "Timer passes 24 hours",
@@ -106,7 +114,7 @@ function TestsModal({ where }: { where: Where }) {
           <button
             onClick={() => {
               actions.reset()
-              close()
+              setUI({ scenarios: false, paneOpen: false })
             }}
             className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-medium text-[var(--tg-text-2)] hover:bg-[var(--tg-bg-2)]"
           >
@@ -161,7 +169,13 @@ export function ProtoBar({ where }: { where: Where }) {
           <button onClick={() => setUI({ scenarios: true })} className="flex min-h-8 items-center gap-1.5 rounded-md bg-[var(--tg-accent)] px-2.5 font-semibold hover:bg-[var(--tg-accent-120)]">
             <FlaskConical className="size-3.5" aria-hidden /> Test scenarios
           </button>
-          <button onClick={() => actions.reset()} className="flex min-h-8 items-center gap-1.5 rounded-md px-2 text-white/85 hover:bg-white/10">
+          <button
+            onClick={() => {
+              actions.reset()
+              setUI({ paneOpen: false })
+            }}
+            className="flex min-h-8 items-center gap-1.5 rounded-md px-2 text-white/85 hover:bg-white/10"
+          >
             <RotateCcw className="size-3.5" aria-hidden /> Start over
           </button>
         </div>
