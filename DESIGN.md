@@ -151,6 +151,7 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 
 ## Accessibility
 
+- **Text weight in a card.** Four steps. Title in ink `#131213`. The cost in error red. The suggested fix in `--tg-text-2 #575456`. The effect and footnotes in `--tg-text-4 #757073` (4.75:1). Anything you can edit, like the end-time pill, stays in ink.
 - **Colour tokens.** Every colour lives in `src/index.css` as a `--tg-*` token. Two are darker than Toggl's own, for text only. `--tg-accent-ink #94408A` for accent text on the pink tint (5.2:1, Toggl's pair is 4.2:1), and `--tg-stop-ink #AD4536` for white text on a stop button (5.7:1). Icon-only stop buttons keep Toggl's `#C65B4C`.
 - **Focus.** A 2px accent ring on every focused control. Dialogs move focus in, keep Tab inside, close on Escape, and hand focus back.
 - **Motion.** With reduced motion on, things fade but don't move.

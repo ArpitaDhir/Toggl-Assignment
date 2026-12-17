@@ -137,6 +137,7 @@
   --tg-planned-fg: #314012;
   --tg-text-2: #575456;
   --tg-text-3: #b3b0b2;
+  --tg-text-4: #757073; /* quiet supporting text, 4.75:1 on white */
   --tg-ink: #131213;
   --tg-accent-120: #632e5c;
   --tg-accent-ink: #94408a; /* accent text on accent-soft, 5.2:1 */

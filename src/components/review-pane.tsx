@@ -144,7 +144,7 @@ function DayReview({ day }: { day: number }) {
               {r.problems.map((p) => (
                 <ProblemCard key={p.id} p={p} day={day} />
               ))}
-              <p className="px-1 text-xs text-muted-foreground">Nothing changes until you tap. Every fix can be undone.</p>
+              <p className="px-1 text-xs text-[var(--tg-text-4)]">Nothing changes until you tap. Every fix can be undone.</p>
             </>
           ) : (
             <AllClear day={day} />
@@ -283,22 +283,22 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
 
       <div className="mt-2.5 border-t border-dashed border-[var(--tg-stroke-2)] px-3.5 py-2.5 pl-[38px]">
         {p.kind === "runaway" && fix?.kind === "runaway" ? (
-          <p className="text-sm">
+          <p className="text-sm text-[var(--tg-text-2)]">
             End {DAYS[day].short}{" "}
             <button
               onClick={() => setChanging((c) => !c)}
               aria-expanded={changing}
               aria-label={`End time ${fmtClock(fix.end)}. Pick another`}
-              className="inline-flex items-center gap-0.5 rounded-md border border-[var(--tg-stroke-2)] bg-white px-1.5 font-medium tabular-nums hover:border-[var(--tg-accent)]"
+              className="inline-flex items-center gap-0.5 rounded-md border border-[var(--tg-stroke-2)] bg-white px-1.5 font-medium text-[var(--tg-ink)] tabular-nums hover:border-[var(--tg-accent)]"
             >
               {fmtClock(fix.end)} <ChevronDown className={cn("size-3.5 transition-transform", changing && "rotate-180")} aria-hidden />
             </button>
             {endMode === "plan" ? ", from your plan" : endMode === "last" ? ", last activity" : ""}
           </p>
         ) : (
-          <p className="text-sm">{suggestion}</p>
+          <p className="text-sm text-[var(--tg-text-2)]">{suggestion}</p>
         )}
-        <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--tg-text-2)] tabular-nums">
+        <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--tg-text-4)] tabular-nums">
           {effect && (effect.minutes !== 0 || effect.money !== 0) && <span>{signed(effect.minutes, effect.money).replace(", ", " · ")}</span>}
           {p.kind === "runaway" && (
             <button onClick={() => setChanging((c) => !c)} aria-expanded={changing} className="ml-auto flex min-h-7 items-center gap-0.5 font-medium text-[var(--tg-accent-ink)] hover:underline">
