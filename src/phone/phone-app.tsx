@@ -76,6 +76,7 @@ export function PhoneApp() {
   const todayReview = useReview(TODAY)
   const [editing, setEditing] = React.useState<string | null>(null)
   const [sheet, setSheet] = React.useState<string[] | null>(null)
+  const [starting, setStarting] = React.useState<string | null>(null)
   // Notices from web and the server arrive as push notifications, never as toasts
   const [inbox, setInbox] = React.useState<string[]>([])
   const [banner, setBanner] = React.useState<string | null>(null)
@@ -249,7 +250,7 @@ export function PhoneApp() {
 
       {running && (
         <div className="flex items-center gap-3 rounded-t-2xl border-t bg-white px-5 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
-          <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(running.id)}>
+          <button className="min-w-0 flex-1 text-left" onClick={() => setStarting(running.id)}>
             <p className={cn("font-mono text-2xl font-bold tabular-nums", running.limit != null && now > running.limit && "text-[var(--tg-error-text)]")}>
               {running.limit != null ? (running.limit - now < 0 ? `-${fmtTimer(now - running.limit)}` : fmtTimer(running.limit - now)) : fmtTimer(now - running.start)}
             </p>
@@ -268,7 +269,7 @@ export function PhoneApp() {
         </div>
       )}
 
-      {!running && <PhoneStartBar />}
+      {!running && <PhoneStartBar onStart={setStarting} />}
 
       <nav aria-label="Tabs" className="grid grid-cols-5 border-t bg-white pt-1 pb-4 text-[11px] text-muted-foreground">
         {[
@@ -296,6 +297,7 @@ export function PhoneApp() {
 
       {sheet && <LogsSheet ids={sheet} onEdit={setEditing} onClose={() => setSheet(null)} />}
       {editLog && <EditSheet log={editLog} onClose={() => setEditing(null)} />}
+      {starting && <StartSheet id={starting} onClose={() => setStarting(null)} />}
       {bannerEvent && !phoneLocked && (
         <div className="absolute inset-x-2 top-1 z-40 animate-in duration-300 fade-in slide-in-from-top-4">
           <Banner e={bannerEvent} onOpen={() => open(bannerEvent)} />
@@ -306,27 +308,183 @@ export function PhoneApp() {
   )
 }
 
-function PhoneStartBar() {
-  const [desc, setDesc] = React.useState("")
+// Like Toggl: tapping "What are you working on?" starts the timer at once and opens the start sheet
+function PhoneStartBar({ onStart }: { onStart: (id: string) => void }) {
+  const start = () => onStart(actions.startTimer({ description: "", projectId: null, billable: false }, nowValue(), "phone"))
   return (
     <div className="flex items-center gap-3 rounded-t-2xl border-t bg-white px-5 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
-      <input
-        value={desc}
-        onChange={(e) => setDesc(e.target.value)}
-        placeholder="What are you working on?"
-        aria-label="What are you working on?"
-        className="min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-[var(--tg-accent)]"
-      />
-      <button
-        aria-label="Start timer"
-        onClick={() => {
-          actions.startTimer({ description: desc, projectId: "kka", billable: true }, nowValue(), "phone")
-          setDesc("")
-        }}
-        className="grid size-14 place-items-center rounded-full bg-[var(--tg-accent)] text-white"
-      >
+      <button onClick={start} className="min-h-12 min-w-0 flex-1 rounded-xl border px-4 text-left text-base text-[var(--tg-text-2)]">
+        What are you working on?
+      </button>
+      <button aria-label="Start timer" onClick={start} className="grid size-14 place-items-center rounded-full bg-[var(--tg-accent)] text-white">
         <Play className="size-5 fill-current" />
       </button>
+    </div>
+  )
+}
+
+const fmtShort = (min: number) => (min < 1 ? `${Math.max(0, Math.floor(min * 60))}s` : fmtDuration(min))
+
+// The start sheet from Toggl's iPhone app, in light mode: describe it, pick a project, edit the start, stop
+function StartSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const ref = useDialogFocus<HTMLDivElement>(true, onClose)
+  const { logs } = useStore()
+  const now = useNow()
+  const log = logs.find((l) => l.id === id)
+  const [picking, setPicking] = React.useState(false)
+  React.useEffect(() => {
+    if (!log || log.end !== null) onClose()
+  }, [log?.end, !!log]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!log) return null
+  const p = projectOf(log.projectId)
+  const ran = now - log.start
+  const secs = Math.floor(ran * 60)
+  const angle = ((secs % 60) / 60) * 2 * Math.PI - Math.PI / 2
+  const lastStop = Math.max(...logs.filter((l) => l.end !== null && l.end <= log.start).map((l) => l.end as number), -Infinity)
+  const toHHMM = (m: number) => {
+    const d = Math.round(((m % 1440) + 1440) % 1440)
+    return `${String(Math.floor(d / 60)).padStart(2, "0")}:${String(d % 60).padStart(2, "0")}`
+  }
+
+  return (
+    <div className="absolute inset-0 z-20 flex flex-col bg-black/30">
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Start timer" className="mt-6 flex flex-1 flex-col overflow-y-auto rounded-t-3xl bg-[var(--tg-phone-bg)] outline-none">
+        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15" />
+        <div className="flex items-center px-4 py-2">
+          <button
+            onClick={() => {
+              actions.deleteLog(log.id)
+              onClose()
+              toast("Timer discarded.")
+            }}
+            aria-label="Discard this timer"
+            className="grid size-11 place-items-center rounded-full border bg-white"
+          >
+            <X className="size-5" />
+          </button>
+          <p className="flex-1 text-center text-sm font-semibold tracking-wide">START TIMER</p>
+          <button onClick={onClose} aria-label="Done" className="grid size-11 place-items-center rounded-full bg-[var(--tg-accent)] text-white">
+            <Check className="size-5" />
+          </button>
+        </div>
+
+        <div className="px-5">
+          <p className="text-3xl font-bold tabular-nums">{fmtShort(ran)}</p>
+          <input
+            autoFocus
+            value={log.description}
+            onChange={(e) => actions.updateLog(log.id, { description: e.target.value })}
+            placeholder="What are you working on?"
+            aria-label="What are you working on?"
+            className="mt-1 w-full bg-transparent text-lg outline-none placeholder:text-[var(--tg-text-2)]"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-2 px-5 pt-4 text-sm">
+          <button onClick={() => setPicking((o) => !o)} aria-expanded={picking} className={cn("min-h-10 rounded-xl border px-3", p && "border-transparent bg-[var(--tg-planned-bg)] text-[var(--tg-planned-fg)]")}>
+            {p ? (
+              <span className="flex items-center gap-1.5">
+                <Folder className="size-4" style={{ color: p.color }} aria-hidden /> {p.name} · {clientOf(p)?.name}
+              </span>
+            ) : (
+              "+ Project or task"
+            )}
+          </button>
+          <button aria-disabled onClick={() => toast("Tags aren't in this prototype")} className="min-h-10 rounded-xl border px-3 text-[var(--tg-text-2)]">
+            # Add tags
+          </button>
+          <button
+            onClick={() => {
+              const next = !log.billable
+              if (next && !p?.rate) toast("No rate yet, so this bills $0. Pick a project with a rate.")
+              actions.updateLog(log.id, { billable: next })
+            }}
+            aria-pressed={log.billable}
+            className={cn("min-h-10 rounded-xl border px-3", log.billable && "border-transparent bg-[var(--tg-accent-soft)] text-[var(--tg-accent-ink)]")}
+          >
+            {log.billable ? "✓ Billable" : "$ Make billable"}
+          </button>
+        </div>
+        {picking && (
+          <div className="mx-5 mt-2 overflow-hidden rounded-xl border bg-white">
+            {[null, ...PROJECTS.map((x) => x.id)].map((pid) => {
+              const proj = projectOf(pid)
+              return (
+                <button
+                  key={pid ?? "none"}
+                  onClick={() => {
+                    actions.updateLog(log.id, { projectId: pid, billable: proj?.rate ? true : log.billable })
+                    setPicking(false)
+                  }}
+                  className="flex min-h-11 w-full items-center gap-2 border-b px-3 text-left text-sm last:border-b-0"
+                >
+                  <Folder className="size-4" style={{ color: proj?.color }} aria-hidden /> {proj ? `${proj.name} · ${clientOf(proj)?.name}` : "No project"}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        <div className="mx-4 mt-5 rounded-2xl bg-white p-4">
+          <p className="mb-3 flex items-center gap-1.5 text-sm font-medium">
+            <Clock className="size-4" aria-hidden /> Edit start time
+          </p>
+          <div className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 flex-1 items-center justify-between rounded-xl border px-3">
+              <span>{dayOf(log.start) === TODAY ? "Today" : dayOf(log.start) === YESTERDAY ? "Yesterday" : DAYS[dayOf(log.start)].label}</span>
+              <input
+                type="time"
+                aria-label="Start time"
+                value={toHHMM(log.start)}
+                onChange={(e) => {
+                  const [h, m] = e.target.value.split(":").map(Number)
+                  const next = dayOf(log.start) * 1440 + h * 60 + m
+                  if (next <= now) actions.updateLog(log.id, { start: next })
+                }}
+                className="bg-transparent text-right tabular-nums outline-none"
+              />
+            </label>
+            <span aria-hidden>→</span>
+            <span className="flex-1 text-center tabular-nums">{fmtClock(now)}</span>
+          </div>
+          <button
+            disabled={!isFinite(lastStop)}
+            onClick={() => isFinite(lastStop) && actions.updateLog(log.id, { start: lastStop })}
+            className="mt-1.5 min-h-8 text-[11px] font-semibold tracking-wide text-[var(--tg-accent-ink)] disabled:opacity-40"
+          >
+            SET TO LAST STOP TIME
+          </button>
+
+          <div className="relative mx-auto mt-2 size-[240px]" aria-hidden>
+            <svg viewBox="0 0 240 240" className="size-full">
+              <circle cx="120" cy="120" r="104" fill="none" stroke="var(--tg-accent-soft)" strokeWidth="16" />
+              {Array.from({ length: 60 }, (_, i) => {
+                const a = (i / 60) * 2 * Math.PI
+                const r1 = i % 5 === 0 ? 80 : 84
+                return <line key={i} x1={120 + Math.cos(a) * r1} y1={120 + Math.sin(a) * r1} x2={120 + Math.cos(a) * 89} y2={120 + Math.sin(a) * 89} stroke="var(--tg-stroke-2)" strokeWidth={i % 5 === 0 ? 2 : 1} />
+              })}
+              <circle cx={120 + Math.cos(angle) * 104} cy={120 + Math.sin(angle) * 104} r="13" fill="var(--tg-accent)" />
+              <path d={`M ${120 + Math.cos(angle) * 104 - 3} ${120 + Math.sin(angle) * 104 - 5} l 8 5 l -8 5 z`} fill="white" />
+            </svg>
+            <div className="absolute inset-0 grid place-items-center">
+              <span className="rounded-xl border bg-white px-4 py-2 font-mono text-3xl font-bold tabular-nums">{fmtTimer(ran)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-auto flex justify-center py-6">
+          <button
+            onClick={() => {
+              actions.stopTimer(log.id, nowValue(), "phone")
+              onClose()
+            }}
+            aria-label="Stop timer"
+            className="grid size-16 place-items-center rounded-full bg-[var(--tg-stop)] text-white ring-8 ring-[var(--tg-error-bg)]"
+          >
+            <Square className="size-5 fill-current" />
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -499,12 +657,12 @@ function PhoneRow({ logs, flags, now, onOpen }: { logs: TimeLog[]; flags: Proble
   return (
     <button onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left">
       {logs.length > 1 && (
-        <span className="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums" aria-label={`${logs.length} logs grouped`}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg border-[1.5px] border-[var(--tg-ink)] text-sm font-medium tabular-nums" aria-label={`${logs.length} logs grouped`}>
           {logs.length}
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-base font-medium", !log.description && "text-muted-foreground")}>{log.description || "No description"}</p>
+        <p className={cn("truncate text-base font-medium", !log.description && "text-[var(--tg-text-2)]")}>{log.description || "+ Add description"}</p>
         <p className="flex items-center gap-1 truncate text-sm" style={{ color: p?.color }}>
           <Folder className="size-3.5 fill-current" /> {p?.name ?? <span className="text-muted-foreground">No project</span>}
           {p && <span className="text-muted-foreground"> · {clientOf(p)?.name}</span>}

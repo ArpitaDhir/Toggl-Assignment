@@ -179,3 +179,6 @@ input, textarea { caret-color: var(--tg-accent); }
   }
   *, ::before, ::after { transition-property: opacity, color, background-color, border-color !important; scroll-behavior: auto !important; }
 }
+
+/* The ring that fills while the timer is about to start by itself */
+@keyframes ring { from { stroke-dashoffset: 150.8; } to { stroke-dashoffset: 0; } }

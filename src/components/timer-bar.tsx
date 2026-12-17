@@ -22,6 +22,8 @@ const signedTimer = (min: number) => (min < 0 ? `-${fmtTimer(-min)}` : fmtTimer(
 
 // Toggl's top bar: type, pick a project, billable, count up or down, start and stop,
 // and edit start and stop from the time display.
+const AUTO_MS = 4500
+
 export function TimerBar() {
   const ui = useUI()
   const { logs, planned } = useStore()
@@ -66,6 +68,24 @@ export function TimerBar() {
     else if (at !== undefined) toast(`Timer started from ${fmtClock(startAt)}.`)
   }
 
+  // After Enter, the timer starts by itself in a few seconds. The ring on the play button shows it; Esc or Cancel stops it.
+  const [pending, setPending] = React.useState<number | null>(null)
+  const [left, setLeft] = React.useState(0)
+  React.useEffect(() => {
+    if (pending === null) return
+    const tick = () => setLeft(Math.max(0, Math.ceil((pending + AUTO_MS - Date.now()) / 1000)))
+    tick()
+    const iv = setInterval(tick, 200)
+    const go = setTimeout(() => {
+      setPending(null)
+      start()
+    }, pending + AUTO_MS - Date.now())
+    return () => {
+      clearInterval(iv)
+      clearTimeout(go)
+    }
+  }, [pending]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div>
       <div className="flex h-16 items-center gap-3 px-6">
@@ -73,8 +93,17 @@ export function TimerBar() {
           aria-label="What are you working on?"
           placeholder="What are you working on?"
           value={running ? running.description : draft.description}
-          onChange={(e) => (running ? actions.updateLog(running.id, { description: e.target.value }) : setDraft((d) => ({ ...d, description: e.target.value })))}
-          onKeyDown={(e) => e.key === "Enter" && !running && start()}
+          onChange={(e) => {
+            if (running) actions.updateLog(running.id, { description: e.target.value })
+            else {
+              setDraft((d) => ({ ...d, description: e.target.value }))
+              if (pending !== null) setPending(Date.now())
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !running) setPending(Date.now())
+            if (e.key === "Escape" && pending !== null) setPending(null)
+          }}
           className="min-w-0 flex-1 truncate rounded-md bg-transparent px-1 text-xl font-semibold tracking-tight outline-none placeholder:text-[var(--tg-text-2)] focus-visible:ring-2 focus-visible:ring-[var(--tg-accent)]"
         />
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
@@ -199,9 +228,32 @@ export function TimerBar() {
               <Square className="size-4 fill-current" />
             </button>
           ) : (
-            <button aria-label="Start timer" onClick={() => start()} className="grid size-11 place-items-center rounded-full bg-[var(--tg-accent)] text-white hover:bg-[var(--tg-accent-120)]">
-              <Play className="size-4 fill-current" />
-            </button>
+            <span className="flex items-center gap-2">
+              {pending !== null && (
+                <span role="status" className="flex items-center gap-1.5 text-xs whitespace-nowrap text-[var(--tg-text-2)]">
+                  Starts in {left}s
+                  <button onClick={() => setPending(null)} className="min-h-7 rounded-md px-1.5 font-medium text-[var(--tg-accent-ink)] underline underline-offset-2">
+                    Cancel
+                  </button>
+                </span>
+              )}
+              <button
+                aria-label={pending !== null ? `Start timer now, or wait ${left} seconds` : "Start timer"}
+                onClick={() => {
+                  setPending(null)
+                  start()
+                }}
+                className="relative grid size-11 place-items-center rounded-full bg-[var(--tg-accent)] text-white hover:bg-[var(--tg-accent-120)]"
+              >
+                {pending !== null && (
+                  <svg key={pending} className="absolute -inset-1 size-[52px] -rotate-90" viewBox="0 0 52 52" aria-hidden>
+                    <circle cx="26" cy="26" r="24" fill="none" stroke="var(--tg-accent-soft)" strokeWidth="3" />
+                    <circle cx="26" cy="26" r="24" fill="none" stroke="var(--tg-accent)" strokeWidth="3" strokeLinecap="round" strokeDasharray="150.8" className="animate-[ring_4.5s_linear_forwards]" />
+                  </svg>
+                )}
+                <Play className="size-4 fill-current" />
+              </button>
+            </span>
           )}
           <MoreVertical className="size-5 text-muted-foreground" />
         </div>

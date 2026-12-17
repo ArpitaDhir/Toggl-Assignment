@@ -82,6 +82,7 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 
 ## Layout, web
 
+- **Starting a timer.** Press Enter in "What are you working on?" and the timer starts by itself after 4.5 seconds. A ring fills around the play button with "Starts in 4s" and Cancel next to it. Esc cancels, play starts it now, typing restarts the wait.
 - **Narrow laptops.** Below 1240px of web width the left sidebar folds to a 64px icon rail, and the side pane narrows from 380px to 340px below 1180px. The toolbar drops its labels inside the calendar column before anything overlaps. Below 760px, web points to the mobile prototype.
 
 - **Left sidebar** about 240px, `--background-secondary`. Groups Analyze, Plan, Manage and Bill with 11px uppercase labels. The selected item uses the accent tint and accent text.
@@ -96,7 +97,8 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 - Header with the workspace name, List and Pomodoro switch.
 - "YOUR ACTIVITY" grouped by Today and Yesterday, each with its total.
 - Rows are white cards with a 16px radius: description, project in its colour, client, `$`, duration, play.
-- Rows with the same description and project group into one card with a count, like Toggl. The running timer stays on its own.
+- Rows with the same description and project group into one card, with the count in a square badge, like Toggl. A row with no description says "+ Add description". The running timer stays on its own.
+- Tapping "What are you working on?" starts the timer at once and opens the Start Timer sheet, as Toggl's app does: elapsed time, description, Project or task, Add tags, Make billable, Edit start time with Set to last stop time, the dial, and Stop. Light mode only.
 - One amber line sums up the day's review, "3 to review · 13h 51m becomes 4h", with Accept all on the right. It replaces a separate count chip and a separate button.
 - A row with a problem gets a short amber line saying what's wrong, "Overlap". No extra outline.
 - Tapping a flagged row opens a bottom drawer. The fix is at the top. Below, each log with its times, a project picker and Edit, then "Combine into one log".
