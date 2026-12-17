@@ -250,7 +250,6 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
           : p.kind === "noProject"
             ? `Add to Kold Karobar A · KK`
             : "Clears once the others are fixed"
-  const canChange = p.kind === "runaway" || p.kind === "overlap"
 
   return (
     <article
@@ -283,12 +282,35 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
       </div>
 
       <div className="mt-2.5 border-t border-dashed border-[var(--tg-stroke-2)] px-3.5 py-2.5 pl-[38px]">
-        <p className="text-sm">{suggestion}</p>
+        {p.kind === "runaway" && fix?.kind === "runaway" ? (
+          <p className="text-sm">
+            End {DAYS[day].short}{" "}
+            <button
+              onClick={() => setChanging((c) => !c)}
+              aria-expanded={changing}
+              aria-label={`End time ${fmtClock(fix.end)}. Pick another`}
+              className="inline-flex items-center gap-0.5 rounded-md border border-[var(--tg-stroke-2)] bg-white px-1.5 font-medium tabular-nums hover:border-[var(--tg-accent)]"
+            >
+              {fmtClock(fix.end)} <ChevronDown className={cn("size-3.5 transition-transform", changing && "rotate-180")} aria-hidden />
+            </button>
+            {endMode === "plan" ? ", from your plan" : endMode === "last" ? ", last activity" : ""}
+          </p>
+        ) : (
+          <p className="text-sm">{suggestion}</p>
+        )}
         <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--tg-text-2)] tabular-nums">
           {effect && (effect.minutes !== 0 || effect.money !== 0) && <span>{signed(effect.minutes, effect.money).replace(", ", " · ")}</span>}
-          {canChange && (
-            <button onClick={() => setChanging((c) => !c)} aria-expanded={changing} className="ml-auto flex min-h-7 items-center gap-0.5 font-medium hover:text-foreground">
-              Change <ChevronDown className={cn("size-3.5 transition-transform", changing && "rotate-180")} aria-hidden />
+          {p.kind === "runaway" && (
+            <button onClick={() => setChanging((c) => !c)} aria-expanded={changing} className="ml-auto flex min-h-7 items-center gap-0.5 font-medium text-[var(--tg-accent-ink)] hover:underline">
+              Other end times
+            </button>
+          )}
+          {p.kind === "overlap" && chosen?.kind === "overlap" && (
+            <button
+              onClick={() => setChosen({ kind: "overlap", trim: chosen.trim === "later" ? "earlier" : "later" })}
+              className="ml-auto flex min-h-7 items-center font-medium text-[var(--tg-accent-ink)] hover:underline"
+            >
+              Trim the {chosen.trim === "later" ? (logA ? fmtClock(logA.start) : "other") : fmtClock(p.from)} log instead
             </button>
           )}
         </div>
@@ -317,16 +339,6 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
                   className="rounded-md border bg-background px-1.5 py-0.5 text-sm"
                 />
               </label>
-            </div>
-          )}
-          {changing && p.kind === "overlap" && chosen?.kind === "overlap" && (
-            <div className="mt-1 space-y-0.5 text-sm">
-              <Choice on={chosen.trim === "later"} onClick={() => setChosen({ kind: "overlap", trim: "later" })}>
-                Start the {fmtClock(p.from)} log at {fmtClock(p.to)}
-              </Choice>
-              <Choice on={chosen.trim === "earlier"} onClick={() => setChosen({ kind: "overlap", trim: "earlier" })}>
-                End the {logA ? fmtClock(logA.start) : ""} log at {fmtClock(p.from)}
-              </Choice>
             </div>
           )}
         </div>
