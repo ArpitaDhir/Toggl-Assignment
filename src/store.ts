@@ -286,9 +286,12 @@ export const actions = {
     setState((s) => ({ ...s, phoneLocked: on }))
   },
   // Test setups. Each one starts from the brief, so the test shows the same thing every time.
+  // Yesterday is fixed and confirmed on web, then the offline phone comes back still running the old timer
   testOffline() {
     actions.reset()
-    actions.updateLog("l3", { end: at(1, 17) }) // fixed on web: stopped at 5:00 PM, from the plan
+    const n = Math.floor(nowValue())
+    actions.acceptAll(1, n)
+    actions.lockDay(1, `Yesterday fixed on web. ${fmtDuration(loggedOnDay(state.logs, 1, n))} for KK, ${fmtUSD(earnedOnDay(state.logs, 1, n))}.`)
     actions.phoneReconnects()
   },
   testLockedEdit() {

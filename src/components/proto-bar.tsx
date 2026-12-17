@@ -27,7 +27,7 @@ const TESTS: Test[] = [
   },
   {
     title: "Phone was offline",
-    line: "It comes back with an old timer",
+    line: "Yesterday is confirmed, then the phone comes back with an old timer",
     on: ["web", "phone"],
     run: () => {
       actions.testOffline()
