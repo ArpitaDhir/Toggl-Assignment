@@ -8,9 +8,10 @@ type UI = {
   scenarios: boolean // the test scenarios modal, outside the product
   webWidth: number // width of the web app area, for layout
   sidebarManual: boolean | null // the person folded or unfolded the sidebar themselves
+  ladder: boolean // the Timer check-ins test is on: the prototype bar offers Next check-in
 }
 
-let ui: UI = { paneOpen: false, focus: null, openLogId: null, scenarios: false, webWidth: typeof window === "undefined" ? 1440 : window.innerWidth, sidebarManual: null }
+let ui: UI = { paneOpen: false, focus: null, openLogId: null, scenarios: false, webWidth: typeof window === "undefined" ? 1440 : window.innerWidth, sidebarManual: null, ladder: false }
 const listeners = new Set<() => void>()
 
 export function setUI(patch: Partial<UI>) {

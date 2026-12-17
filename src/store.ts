@@ -2,7 +2,7 @@
 // open in two tabs or side by side, stay in sync live.
 import * as React from "react"
 
-import { DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, at, earnedOnDay, fmtDuration, fmtUSD, loggedOnDay, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
+import { DAY, DAYS, SEED_LOGS, SEED_PLANNED, DAY0_MS, DAY_KEY, at, earnedOnDay, fmtDuration, fmtUSD, loggedOnDay, dayOf, fmtClock, type TimeBlock, type TimeLog } from "@/data"
 import { applyAll, applyFix, type Fix, type Problem } from "@/review"
 
 export type DeviceEvent = { id: string; text: string; at: number; to: "web" | "phone" | "both"; kind?: "fixed" | "stopped" | "held" | "nudge" | "long"; logId?: string }
@@ -311,6 +311,17 @@ export const actions = {
       actions.acceptAll(1, n)
       actions.lockDay(1, `Yesterday fixed on web. ${fmtDuration(loggedOnDay(state.logs, 1, n))} for KK, ${fmtUSD(earnedOnDay(state.logs, 1, n))}.`)
     }, 1500)
+  },
+  // A timer left running inside today's plan, already past the plan end. The prototype bar steps it up the ladder.
+  testCheckIns() {
+    actions.reset()
+    actions.updateLog("l3", { end: at(1, 17) })
+    // Set it in the afternoon, so 11 PM comes before the 12-hour mark and every step shows
+    const today = Math.floor(nowValue() / DAY) * DAY
+    if (nowValue() < today + 16 * 60) actions.travel(today + 16 * 60 - nowValue())
+    const n = Math.floor(nowValue())
+    setState((s) => ({ ...s, planned: [...s.planned, { id: "p-check", description: "", projectId: "kka", start: n - 120, end: n - 1 }] }))
+    actions.startTimer({ description: "Design review for KK", projectId: "kka", billable: true, start: n - 120 }, n, "laptop")
   },
   testCountdown(device: "laptop" | "phone") {
     const n = nowValue()

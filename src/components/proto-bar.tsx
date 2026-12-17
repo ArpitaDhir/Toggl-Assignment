@@ -1,6 +1,7 @@
-import { Clock, FlaskConical, Laptop, Lock, Play, RotateCcw, Smartphone, X } from "lucide-react"
+import { ChevronsRight, Clock, FlaskConical, Laptop, Lock, Play, RotateCcw, Smartphone, X } from "lucide-react"
 
-import { DAYS, dayOf, fmtClock } from "@/data"
+import { DAY, DAYS, dayOf, fmtClock } from "@/data"
+import { runLevel } from "@/components/run-alert"
 import { useDialogFocus } from "@/lib/use-dialog-focus"
 import { navigate } from "@/router"
 import { actions, nowValue, useNow, useStore } from "@/store"
@@ -34,6 +35,15 @@ const TESTS: Test[] = [
     },
   },
   { title: "Countdown runs out", line: "30 seconds, then an alert", on: ["web", "phone"], run: (w) => actions.testCountdown(w === "mobile" ? "phone" : "laptop") },
+  {
+    title: "Timer check-ins",
+    line: "Step a forgotten timer from gentle to red",
+    on: ["web"],
+    run: () => {
+      actions.testCheckIns()
+      setUI({ paneOpen: false, ladder: true })
+    },
+  },
   {
     title: "Timer passes 24 hours",
     line: "Jumps the clock ahead",
@@ -89,6 +99,7 @@ function TestsModal({ where }: { where: Where }) {
                 onClick={() => {
                   const go = viewFor(t, where)
                   if (go) navigate(go)
+                  setUI({ ladder: false })
                   t.run(where)
                   close()
                 }}
@@ -126,6 +137,18 @@ function TestsModal({ where }: { where: Where }) {
   )
 }
 
+// Timer check-ins test: where the next level starts for the running timer, or null at the top
+function nextCheckIn(s: ReturnType<typeof useStore>, now: number) {
+  const log = s.logs.find((l) => l.end === null && l.limit == null)
+  if (!log) return null
+  const { level } = runLevel(log, s.planned, now)
+  const lateAt = Math.floor(now / DAY) * DAY + 23 * 60 + 1
+  if (level < 2 && lateAt < log.start + 12 * 60) return { to: lateAt, label: "11 PM" }
+  if (level < 3) return { to: log.start + 12 * 60 + 1, label: "12 hours" }
+  if (level < 4) return { to: log.start + 24 * 60 + 1, label: "24 hours" }
+  return null
+}
+
 const VIEWS: { to: string; label: string; where: Where }[] = [
   { to: "/", label: "Web", where: "web" },
   { to: "/phone", label: "Mobile", where: "mobile" },
@@ -137,6 +160,8 @@ export function ProtoBar({ where }: { where: Where }) {
   const now = useNow()
   const s = useStore()
   const moved = s.anchor > 0
+  const ui = useUI()
+  const next = nextCheckIn(s, Math.floor(now))
 
   return (
     <section aria-label="Prototype controls" className="relative z-40 shrink-0 bg-[var(--tg-proto-bar)] text-white">
@@ -166,13 +191,21 @@ export function ProtoBar({ where }: { where: Where }) {
               <Lock className="size-3.5" aria-hidden /> {s.phoneLocked ? "Unlock phone" : "Lock phone"}
             </button>
           )}
+          {ui.ladder && next && (
+            <button
+              onClick={() => actions.travel(Math.max(0, next.to - nowValue()))}
+              className="flex min-h-8 items-center gap-1.5 rounded-md bg-white px-2.5 font-semibold text-[var(--tg-ink)] hover:bg-white/90"
+            >
+              <ChevronsRight className="size-3.5" aria-hidden /> Next check-in, {next.label}
+            </button>
+          )}
           <button onClick={() => setUI({ scenarios: true })} className="flex min-h-8 items-center gap-1.5 rounded-md bg-[var(--tg-accent)] px-2.5 font-semibold hover:bg-[var(--tg-accent-120)]">
             <FlaskConical className="size-3.5" aria-hidden /> Test scenarios
           </button>
           <button
             onClick={() => {
               actions.reset()
-              setUI({ paneOpen: false })
+              setUI({ paneOpen: false, ladder: false })
             }}
             className="flex min-h-8 items-center gap-1.5 rounded-md px-2 text-white/85 hover:bg-white/10"
           >
