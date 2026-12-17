@@ -327,6 +327,7 @@ export const actions = {
     actions.startTimer({ description: "Design review for KK", projectId: "kka", billable: true, start: n - 120 }, n, "laptop")
   },
   testCountdown(device: "laptop" | "phone") {
+    actions.reset()
     const n = nowValue()
     actions.startTimer({ description: "Call with KK", projectId: "kka", billable: true, limit: n + 0.5 }, n, device)
     if (device === "phone") actions.lockPhone(true)

@@ -48,7 +48,7 @@ The outcome. They fix yesterday on the web, fast, and trust the result. It's rig
 3. Open the review. Tap each card to see the problem on the calendar.
 4. Fix each one with ✓, or tap "Accept all".
 5. Tap "[Yesterday] looks right". Watch the phone.
-6. Lock yesterday and **Test scenarios** open. Six short tests, each setting up its own data: accidental taps, a phone that was offline, a countdown running out, timer check-ins, a timer passing 24 hours, and a fix made while the phone is locked. Timer check-ins starts a forgotten timer just past its plan, and **Next check-in** in the bottom bar steps it to 11 PM, 12 hours and 24 hours, from a gentle check to red.
+6. Lock yesterday and **Test scenarios** open. Four short tests, each setting up its own data: accidental taps, a phone that was offline, a countdown running out, and timer check-ins. Timer check-ins starts a forgotten timer just past its plan, and **Next check-in** in the bottom bar steps it to 11 PM, 12 hours and 24 hours, from a gentle check to red.
 7. On the phone, logs with the same description and project group into one row, like Toggl. A row with a problem is flagged. Tap it to fix it, give each log its own project, or combine them.
 8. The bar at the bottom switches between Web, Mobile and Side by side, locks the phone, and starts over. It also shows the time. The prototype runs on your real clock: yesterday is always the brief's day, and the forgotten timer started at 4:30 PM yesterday.
 

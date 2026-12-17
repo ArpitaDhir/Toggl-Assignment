@@ -19,6 +19,7 @@ const TESTS: Test[] = [
     line: "3 tiny logs, no project",
     on: ["web", "phone"],
     run: () => {
+      actions.reset() // start from the brief, so a clock moved by another test can't hide them
       const made = actions.addBlankLogs(nowValue())
       // Put them where you're looking: open the pane and scroll the calendar to them
       setUI({ paneOpen: true })
@@ -44,16 +45,6 @@ const TESTS: Test[] = [
       setUI({ paneOpen: false, ladder: true })
     },
   },
-  {
-    title: "Timer passes 24 hours",
-    line: "Jumps the clock ahead",
-    on: ["web", "phone"],
-    run: (w) => {
-      actions.testLongRun()
-      if (w === "mobile") actions.lockPhone(true)
-    },
-  },
-  { title: "Push to a locked phone", line: "Locks the phone, then web fixes yesterday", on: ["phone"], run: () => actions.testWebFix() },
 ]
 
 // A test that shows on one device only, opened from the other, switches to side by side
