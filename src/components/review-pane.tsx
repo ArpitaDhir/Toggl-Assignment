@@ -11,7 +11,6 @@ import { focusOn, openScenariosSoon, paneWidth, setUI, useUI } from "@/ui"
 import { cn } from "@/lib/utils"
 
 export const dayName = (d: number) => DAYS[d].long
-const dayChip = (d: number) => DAYS[d].label
 
 export function useReview(day: number = YESTERDAY) {
   const s = useStore()
@@ -222,7 +221,6 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
     p.kind === "runaway" ? { kind: "runaway", end: endMode === "plan" && p.planEnd ? p.planEnd : endMode === "last" ? p.lastActivity : typedEnd } : chosen
   const effect = fix ? effectOf(r.s.logs, p, fix, r.now) : null
   const logA = p.kind === "overlap" ? r.s.logs.find((l) => l.id === p.a) : null
-  const block = p.kind === "gap" ? r.s.planned.find((b) => b.start <= p.start && b.end >= p.start) : null
 
   const focus = () => {
     const s = p.kind === "overlap" ? p.from : p.kind === "over24" ? at(p.day, 0) : p.start
@@ -238,6 +236,22 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
     undoToast(leftText(p), actions.dismiss(p.id))
   }
 
+  const [changing, setChanging] = React.useState(false)
+  const short = `${DAYS[day].short} ${fmtClock(fix?.kind === "runaway" ? fix.end : 0)}`
+  const suggestion =
+    p.kind === "runaway" && fix?.kind === "runaway"
+      ? `End ${short}${endMode === "plan" ? ", from your plan" : endMode === "last" ? ", last activity" : ""}`
+      : p.kind === "overlap" && chosen?.kind === "overlap"
+        ? chosen.trim === "later"
+          ? `Start the ${fmtClock(p.from)} log at ${fmtClock(p.to)}`
+          : `End the ${logA ? fmtClock(logA.start) : ""} log at ${fmtClock(p.from)}`
+        : p.kind === "gap"
+          ? `Add ${fmtClock(p.start)} to ${fmtClock(p.end)}, from your plan`
+          : p.kind === "noProject"
+            ? `Add to Kold Karobar A · KK`
+            : "Clears once the others are fixed"
+  const canChange = p.kind === "runaway" || p.kind === "overlap"
+
   return (
     <article
       ref={cardRef}
@@ -247,105 +261,92 @@ function ProblemCard({ p, day }: { p: Problem; day: number }) {
       }}
       className={cn("rounded-lg border bg-background transition-shadow", focused && "border-[var(--tg-accent)] shadow-[0_0_0_3px_#f6e5f3]")}
     >
-      <button data-card-head onClick={focus} aria-label={`${titleOf(p)}. Show it on the calendar`} className="flex w-full items-start gap-2.5 px-4 pt-3 text-left">
-        <Icon className="mt-0.5 size-4 shrink-0 text-[var(--tg-error-fg)]" />
-        <span className="min-w-0 flex-1">
+      <div className="flex items-start gap-2.5 px-3.5 pt-3">
+        <Icon className="mt-0.5 size-4 shrink-0 text-[var(--tg-error-fg)]" aria-hidden />
+        <button data-card-head onClick={focus} aria-label={`${titleOf(p)}. Show it on the calendar`} className="min-w-0 flex-1 text-left">
           <span className="block text-sm font-semibold">{titleOf(p)}</span>
           <span className="block text-xs text-[var(--tg-error-fg)] tabular-nums">{issueOf(p, r.s.logs, r.now)}</span>
-        </span>
-      </button>
-
-      <div className="mx-4 mt-3 rounded-lg border border-dashed border-[var(--tg-stroke-2)] bg-[var(--tg-bg-3)] p-3 text-sm">
-        {p.kind === "runaway" && fix?.kind === "runaway" && (
-          <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-[0.32px] text-[var(--tg-text-2)] uppercase">Stop</p>
-            <div className="flex items-center gap-2 text-sm tabular-nums">
-              <span className="rounded-md bg-muted px-2 py-1 whitespace-nowrap">{dayChip(day)}</span>
-              <span className="rounded-md bg-muted px-2 py-1 font-medium whitespace-nowrap">{fmtClock(fix.end)}</span>
-              <span className="text-xs text-muted-foreground">the date shows, so it ends on {dayName(day)}</span>
-            </div>
-            {p.planEnd && (
-              <Choice on={endMode === "plan"} onClick={() => setEndMode("plan")}>
-                {fmtClock(p.planEnd)} · from your plan
-              </Choice>
-            )}
-            <Choice on={endMode === "last"} onClick={() => setEndMode("last")}>
-              {fmtClock(p.lastActivity)} · last activity, the last thing Toggl saw
-            </Choice>
-            <label className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5", endMode === "type" && "bg-[var(--tg-accent-soft)]")}>
-              <input type="radio" checked={endMode === "type"} onChange={() => setEndMode("type")} className="accent-[var(--tg-accent)]" />
-              Type a time
-              <input
-                type="time"
-                aria-label={`Stop time on ${dayName(day)}`}
-                value={typed}
-                onFocus={() => setEndMode("type")}
-                onChange={(e) => {
-                  setTyped(e.target.value)
-                  setEndMode("type")
-                }}
-                className="ml-auto rounded-md border bg-background px-1.5 py-0.5 text-sm"
-              />
-            </label>
-          </div>
-        )}
-
-        {p.kind === "overlap" && chosen?.kind === "overlap" && (
-          <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">The {fmtDuration(p.to - p.from)} counts once, whichever you trim.</p>
-            <Choice on={chosen.trim === "later"} onClick={() => setChosen({ kind: "overlap", trim: "later" })}>
-              Start the {fmtClock(p.from)} log at {fmtClock(p.to)}
-            </Choice>
-            <Choice on={chosen.trim === "earlier"} onClick={() => setChosen({ kind: "overlap", trim: "earlier" })}>
-              End the {logA ? fmtClock(logA.start) : ""} log at {fmtClock(p.from)}
-            </Choice>
-          </div>
-        )}
-
-        {p.kind === "gap" && (
-          <p>
-            Add a log, {fmtClock(p.start)} to {fmtClock(p.end)}, for {projectOf(p.projectId)?.name ?? "KK"}.{" "}
-            <span className="text-muted-foreground">From your plan{block ? ` for ${projectOf(block.projectId)?.name ?? "KK"}` : ""}.</span>
-          </p>
-        )}
-
-        {p.kind === "noProject" && (
-          <p>
-            Add it to Kold Karobar A · KK{r.s.planned.some((b) => dayOf(b.start) === dayOf(p.start)) ? ", from your plan" : ", your only client"}. Its client and $20/h come with it.
-          </p>
-        )}
-        {p.kind === "over24" && <p>Fix the problems above and this goes away.</p>}
-
-        {effect && (
-          <p className="mt-2 text-xs font-medium text-[var(--tg-text-2)] tabular-nums">
-            Changes {dayName(day)} by {signed(effect.minutes, effect.money)}
-          </p>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 px-4 py-3">
-        <button onClick={() => setWhy((w) => !w)} aria-expanded={why} className="flex items-center gap-1 text-xs font-medium text-[var(--tg-accent)]">
-          <Sparkles className="size-3.5" /> Why?
         </button>
-        <div className="ml-auto flex items-center gap-2">
-          <button onClick={dismiss} className="flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium hover:bg-muted">
-            <X className="size-3.5" /> {p.kind === "gap" ? "Not work" : "Leave it"}
-          </button>
+        <div className="-mt-0.5 -mr-1 flex shrink-0 items-center gap-1">
+          <IconButton label={why ? "Hide why" : "Why? Toggl AI explains"} onClick={() => setWhy((w) => !w)} pressed={why} className="text-[var(--tg-accent)] hover:bg-[var(--tg-accent-soft)]">
+            <Sparkles className="size-4" />
+          </IconButton>
+          <IconButton label={p.kind === "gap" ? "Not work, leave it empty" : "Leave it"} onClick={dismiss} className="border text-[var(--tg-text-2)] hover:bg-muted">
+            <X className="size-4" />
+          </IconButton>
           {fix && (
-            <button onClick={accept} className="flex h-8 items-center gap-1 rounded-lg border border-[var(--tg-success-stroke)] bg-[var(--tg-success-bg)] px-2.5 text-xs font-semibold text-[var(--tg-success-fg)] hover:bg-[var(--tg-success-hover)]">
-              <Check className="size-3.5" /> Accept
-            </button>
+            <IconButton label={`Accept: ${suggestion}`} onClick={accept} className="border border-[var(--tg-success-stroke)] bg-[var(--tg-success-bg)] text-[var(--tg-success-fg)] hover:bg-[var(--tg-success-hover)]">
+              <Check className="size-4" />
+            </IconButton>
           )}
         </div>
       </div>
-      {why && <p className="mx-4 mb-3 rounded-lg bg-[var(--tg-accent-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--tg-accent-120)]">{whyOf(p, r.s.logs, r.s.planned, r.now)}</p>}
+
+      <div className="mt-2.5 border-t border-dashed border-[var(--tg-stroke-2)] px-3.5 py-2.5 pl-[38px]">
+        <p className="text-sm">{suggestion}</p>
+        <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--tg-text-2)] tabular-nums">
+          {effect && (effect.minutes !== 0 || effect.money !== 0) && <span>{signed(effect.minutes, effect.money).replace(", ", " · ")}</span>}
+          {canChange && (
+            <button onClick={() => setChanging((c) => !c)} aria-expanded={changing} className="ml-auto flex min-h-7 items-center gap-0.5 font-medium hover:text-foreground">
+              Change <ChevronDown className={cn("size-3.5 transition-transform", changing && "rotate-180")} aria-hidden />
+            </button>
+          )}
+        </div>
+          {changing && p.kind === "runaway" && (
+            <div className="mt-1 space-y-0.5 text-sm">
+              {p.planEnd && (
+                <Choice on={endMode === "plan"} onClick={() => setEndMode("plan")}>
+                  {fmtClock(p.planEnd)} <span className="text-[var(--tg-text-2)]">· plan end</span>
+                </Choice>
+              )}
+              <Choice on={endMode === "last"} onClick={() => setEndMode("last")}>
+                {fmtClock(p.lastActivity)} <span className="text-[var(--tg-text-2)]">· last activity</span>
+              </Choice>
+              <label className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1", endMode === "type" && "bg-[var(--tg-accent-soft)]")}>
+                <input type="radio" checked={endMode === "type"} onChange={() => setEndMode("type")} className="accent-[var(--tg-accent)]" />
+                <span className="sr-only">Type a time</span>
+                <input
+                  type="time"
+                  aria-label={`End time on ${dayName(day)}`}
+                  value={typed}
+                  onFocus={() => setEndMode("type")}
+                  onChange={(e) => {
+                    setTyped(e.target.value)
+                    setEndMode("type")
+                  }}
+                  className="rounded-md border bg-background px-1.5 py-0.5 text-sm"
+                />
+              </label>
+            </div>
+          )}
+          {changing && p.kind === "overlap" && chosen?.kind === "overlap" && (
+            <div className="mt-1 space-y-0.5 text-sm">
+              <Choice on={chosen.trim === "later"} onClick={() => setChosen({ kind: "overlap", trim: "later" })}>
+                Start the {fmtClock(p.from)} log at {fmtClock(p.to)}
+              </Choice>
+              <Choice on={chosen.trim === "earlier"} onClick={() => setChosen({ kind: "overlap", trim: "earlier" })}>
+                End the {logA ? fmtClock(logA.start) : ""} log at {fmtClock(p.from)}
+              </Choice>
+            </div>
+          )}
+        </div>
+      {why && <p className="mx-3.5 mb-3 rounded-lg bg-[var(--tg-accent-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--tg-accent-120)]">{whyOf(p, r.s.logs, r.s.planned, r.now)}</p>}
     </article>
+  )
+}
+
+// A square icon button with a tooltip, for Why, Leave it and Accept
+function IconButton({ label, onClick, className, pressed, children }: { label: string; onClick: () => void; className?: string; pressed?: boolean; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} aria-label={label} title={label} aria-pressed={pressed} className={cn("grid size-8 place-items-center rounded-lg", className)}>
+      {children}
+    </button>
   )
 }
 
 function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <label className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5", on && "bg-[var(--tg-accent-soft)]")}>
+    <label className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1", on && "bg-[var(--tg-accent-soft)]")}>
       <input type="radio" checked={on} onChange={onClick} className="accent-[var(--tg-accent)]" />
       <span>{children}</span>
     </label>

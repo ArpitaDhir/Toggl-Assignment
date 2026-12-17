@@ -125,7 +125,7 @@ Toggl stores colours as RGB triplets in CSS variables, such as `--foreground-pri
 | Part | What it is | Built from |
 | --- | --- | --- |
 | "Yesterday needs a look" banner | Shows logged vs planned and the money, with a Review button | Warning tint, 14px text, accent button |
-| Problem card | One problem, its reason, its money effect, its options, ✓ and ✕ | White card, 8px radius, stroke primary |
+| Problem card | Two parts. Top: icon, title, the cost in red, and three 32px icon buttons with tooltips, ✨ Why, ✕ Leave it, ✓ Accept. Under a dashed line: the suggested fix in one sentence, then its effect in grey with "Change" on the right. Other options stay behind Change | White card, 8px radius, stroke primary |
 | "Why?" answer | Toggl AI explains the rule that found the problem | Accent sparkle icon, secondary text |
 | "Tuesday looks right" | Confirms the day so a late sync can't undo it. The button shows a check and turns into "Confirmed". Then the review leaves the side pane, and a green Confirmed chip stays on the calendar day, with Reopen behind it | Accent button, then success tint |
 | Side pane sections | Review, Tidy up, Goals and Tasks share one header pattern: an icon or nothing, a 14px semibold title, a chevron on the right, one muted line under it. Close sits at the top of the pane, not inside a section | Toggl's Goals header |
