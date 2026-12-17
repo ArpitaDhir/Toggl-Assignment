@@ -79,6 +79,7 @@ DESIGN.md            Design tokens and patterns
 
 ## Docs
 
+- [FigJam board](https://www.figma.com/board/PztI3vsKUPAIXGWYG8wn6e). Day one in Toggl, the problems, scoring, ideas, how the fix evolved, and the final flow
 - [PRD](docs/PRD.md). Problem, scope, stories, acceptance criteria, metrics
 - [DESIGN.md](DESIGN.md). Tokens from Toggl's UI, components, writing, accessibility
 

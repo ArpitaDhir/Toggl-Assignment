@@ -255,7 +255,7 @@ export function PhoneApp() {
               {running.limit != null ? (running.limit - now < 0 ? `-${fmtTimer(now - running.limit)}` : fmtTimer(running.limit - now)) : fmtTimer(now - running.start)}
             </p>
             <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
-              {running.description || "No description"} · <Folder className="size-3.5" style={{ color: projectOf(running.projectId)?.color }} />
+              {running.description || "+ Add description"} · <Folder className="size-3.5" style={{ color: projectOf(running.projectId)?.color }} />
               {projectOf(running.projectId)?.name}
             </p>
           </button>
